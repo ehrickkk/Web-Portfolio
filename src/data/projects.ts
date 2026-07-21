@@ -3,6 +3,13 @@ import seated1 from "../assets/seated1.png";
 import seated2 from "../assets/seated2.png";
 import seated3 from "../assets/seated3.png";
 import seated4 from "../assets/seated4.png";
+import kept1 from "../assets/kept1.png";
+import kept2 from "../assets/kept2.png";
+import kept3 from "../assets/kept3.png";
+import kept4 from "../assets/kept4.png";
+import kept5 from "../assets/kept5.png";
+import kept6 from "../assets/kept6.png";
+
 import eventure0 from "../assets/eventure0.png";
 import eventure1 from "../assets/eventure1.png";
 import eventure2 from "../assets/eventure2.png";
@@ -12,6 +19,23 @@ import usmo2 from "../assets/USMO2.png";
 import usmo3 from "../assets/USMO3.png";
 
 export const projects: Project[] = [
+    {
+    id: "kept",
+    title: "Kept",
+    shortDescription:
+      "Kept is a running scrapbook of a year, one photo and one note at a time. Not everything needs to be remembered perfectly, some things just need to be kept.",
+    longDescription:
+      "Kept is an ongoing photo diary and visual archive built to capture life in its truest form. Stepping away from curated perfection and heavy edits, this space is dedicated to raw, unpolished snapshots—the quiet mornings, the chaotic days, and the subtle details that often fade with time.",
+    problem:
+      "I take hundreds of photos a month, but most end up buried in thousands of unsorted camera roll images or cloud storage backups—rarely revisited, reflected upon, or appreciated.",
+    role: "As the sole creator of Kept, I owned the entire project lifecycle from start to finish. I handled everything from the foundational product vision and UI/UX design to coding the site, establishing the editorial voice, and curating the visual content. My goal was to build a streamlined, performant digital home for unfiltered memories—free from unnecessary features or clutter.",
+    tags: ["React JS", "TypeScript", "Tailwind", "Vite"],
+    githubUrl: "https://github.com/ehrickkk/Kept.git",
+    liveUrl: "https://kept-moments.vercel.app/",
+    images: [kept1, kept2, kept3, kept4, kept5, kept6],
+    gradient: "from-violet-600 via-purple-500 to-fuchsia-500",
+    featured: true,
+  },
   {
     id: "seated",
     title: "Seated",
@@ -34,9 +58,7 @@ export const projects: Project[] = [
     ],
     githubUrl: "https://github.com/MeinardEdrei/Seated.git",
     // liveUrl: "https://example.com",
-    images: [
-      seated1, seated2, seated3, seated4
-    ],
+    images: [seated1, seated2, seated3, seated4],
     gradient: "from-violet-600 via-purple-500 to-fuchsia-500",
     featured: true,
   },
