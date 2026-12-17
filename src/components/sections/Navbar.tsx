@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { navLinks } from "../../data/navigation";
 
 const sectionIds = [
@@ -18,6 +19,9 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<SectionId>("home");
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const onHome = pathname === "/";
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -58,11 +62,20 @@ export function Navbar() {
 
   const handleNavClick = (href: string) => {
     setMobileOpen(false);
+
+    if (!onHome) {
+      // The sections only exist on the home page: go there, then
+      // ScrollManager scrolls to the hash once the page has rendered.
+      navigate({ pathname: "/", hash: href });
+      return;
+    }
+
     const el = document.querySelector(href);
     el?.scrollIntoView({ behavior: "smooth" });
   };
 
-  const isActive = (href: string) => activeSection === href.slice(1);
+  const isActive = (href: string) =>
+    onHome && activeSection === href.slice(1);
 
   return (
     <div className="fixed top-0 left-1/2 z-50 mt-4 w-full max-w-5xl -translate-x-1/2 px-6">

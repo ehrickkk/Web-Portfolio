@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Environment files (never commit secrets; VITE_* values are bundled into the public site)
+.env
+.env.*
+!.env.example

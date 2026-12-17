@@ -6,7 +6,6 @@ import {
   useRef,
   useState,
   type ComponentType,
-  type MutableRefObject,
   type SVGProps,
 } from "react";
 import { SectionHeading } from "../ui/SectionHeading";
@@ -17,6 +16,8 @@ const EMAIL = "eric.develos.lor@gmail.com";
 const GMAIL_COMPOSE_URL =
   "https://mail.google.com/mail/?view=cm&fs=1&to=eric.develos.lor@gmail.com";
 const GMAIL_OPEN_DELAY_MS = 900;
+
+type TimerKey = "hero" | "strip" | "gmail";
 
 type IconComponent = ComponentType<SVGProps<SVGSVGElement> & { size?: number }>;
 
@@ -67,7 +68,7 @@ const socialChannels: SocialChannel[] = [
   {
     title: "Resume",
     handle: "Download CV",
-    href: "./src/assets/Ericlor_CV.pdf",
+    href: "/Ericlor_CV.pdf",
     icon: FileText,
     external: false,
     highlight: true,
@@ -116,27 +117,30 @@ export function Contact() {
   const [heroFeedback, setHeroFeedback] = useState<string | null>(null);
   const [stripFeedback, setStripFeedback] = useState<string | null>(null);
   const [isOpeningGmail, setIsOpeningGmail] = useState(false);
-  const heroTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const stripTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const gmailTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const timersRef = useRef<
+    Record<TimerKey, ReturnType<typeof setTimeout> | null>
+  >({ hero: null, strip: null, gmail: null });
 
   useEffect(() => {
+    const timers = timersRef.current;
     return () => {
-      if (heroTimerRef.current) clearTimeout(heroTimerRef.current);
-      if (stripTimerRef.current) clearTimeout(stripTimerRef.current);
-      if (gmailTimerRef.current) clearTimeout(gmailTimerRef.current);
+      Object.values(timers).forEach((timer) => {
+        if (timer) clearTimeout(timer);
+      });
     };
   }, []);
 
   const showFeedback = useCallback(
     (
       setFeedback: (message: string | null) => void,
-      timerRef: MutableRefObject<ReturnType<typeof setTimeout> | null>,
+      timerKey: TimerKey,
       message: string,
     ) => {
       setFeedback(message);
-      if (timerRef.current) clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setFeedback(null), 3000);
+      const timers = timersRef.current;
+      const existing = timers[timerKey];
+      if (existing) clearTimeout(existing);
+      timers[timerKey] = setTimeout(() => setFeedback(null), 3000);
     },
     [],
   );
@@ -146,7 +150,6 @@ export function Contact() {
       if (isOpeningGmail) return;
 
       const setFeedback = source === "hero" ? setHeroFeedback : setStripFeedback;
-      const timerRef = source === "hero" ? heroTimerRef : stripTimerRef;
 
       let message = "Opened Gmail — copy the email manually";
 
@@ -159,10 +162,11 @@ export function Contact() {
         // fallback message already set
       }
 
-      showFeedback(setFeedback, timerRef, message);
+      showFeedback(setFeedback, source, message);
 
-      if (gmailTimerRef.current) clearTimeout(gmailTimerRef.current);
-      gmailTimerRef.current = setTimeout(() => {
+      const timers = timersRef.current;
+      if (timers.gmail) clearTimeout(timers.gmail);
+      timers.gmail = setTimeout(() => {
         window.open(GMAIL_COMPOSE_URL, "_blank", "noopener,noreferrer");
         setIsOpeningGmail(false);
       }, GMAIL_OPEN_DELAY_MS);
