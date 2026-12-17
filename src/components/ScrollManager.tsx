@@ -6,6 +6,9 @@ const PERSIST_DELAY_MS = 150;
 // Identifies this page load. A position saved by an earlier page load is only
 // trusted when this load is a reload or a Back/Forward (see loadKeepsPosition).
 const DOCUMENT_ID = Math.random().toString(36).slice(2);
+// React Router gives every page load without history state this key, so it
+// cannot identify an entry on its own (see entryId).
+const INITIAL_ENTRY_KEY = "default";
 
 interface SavedPosition {
   path: string; // pathname + hash the position belongs to
@@ -52,6 +55,15 @@ function writePositions(positions: Positions) {
   }
 }
 
+/**
+ * Storage id of a history entry. Page loads that all carry the key "default"
+ * are told apart by their path, so loading another URL in the same tab does
+ * not overwrite the position kept for the first one.
+ */
+function entryId(key: string, path: string): string {
+  return key === INITIAL_ENTRY_KEY ? `${key}|${path}` : key;
+}
+
 /** A malformed hash such as "#%E0%A4%A" must not crash the app. */
 function safeDecode(value: string): string {
   try {
@@ -82,12 +94,13 @@ function loadKeepsPosition(): boolean {
  *
  * BrowserRouter has no built-in ScrollRestoration, so positions are kept in
  * memory and mirrored to sessionStorage (so a reload keeps them), keyed by
- * the history entry (location.key).
+ * the history entry (see entryId). A rejected position is deleted, so it
+ * cannot be trusted by a later reload.
  */
 export function ScrollManager() {
   const { pathname, hash, key } = useLocation();
   const navigationType = useNavigationType();
-  const currentKey = useRef(key);
+  const currentEntry = useRef(entryId(key, pathname + hash));
   const currentPath = useRef(pathname + hash);
   const positions = useRef<Positions | null>(null);
 
@@ -114,7 +127,7 @@ export function ScrollManager() {
       writePositions(saved);
     };
     const onScroll = () => {
-      saved[currentKey.current] = {
+      saved[currentEntry.current] = {
         path: currentPath.current,
         y: window.scrollY,
         doc: DOCUMENT_ID,
@@ -134,16 +147,19 @@ export function ScrollManager() {
 
   useLayoutEffect(() => {
     const path = pathname + hash;
-    currentKey.current = key;
+    const id = entryId(key, path);
+    currentEntry.current = id;
     currentPath.current = path;
 
     if (navigationType === "POP") {
-      const saved = positions.current?.[key];
+      const saved = positions.current?.[id];
       const trusted = saved?.doc === DOCUMENT_ID || loadKeepsPosition();
       if (saved && saved.path === path && trusted) {
         window.scrollTo({ top: saved.y, left: 0, behavior: "instant" });
         return;
       }
+      // Not restored: forget it so a later reload cannot pick up a stale value.
+      if (saved && positions.current) delete positions.current[id];
     }
 
     if (hash) {
