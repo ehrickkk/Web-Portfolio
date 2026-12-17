@@ -76,7 +76,7 @@ export function Hero() {
     }, 2500);
 
     return () => window.clearInterval(interval);
-  }, [roles.length]);
+  }, []);
 
   const scrollToProjects = () => {
     document.querySelector("#projects")?.scrollIntoView({ behavior: "smooth" });
