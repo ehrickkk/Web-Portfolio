@@ -3,12 +3,42 @@ import { useLocation, useNavigationType } from "react-router-dom";
 
 const STORAGE_KEY = "portfolio-scroll-positions";
 const PERSIST_DELAY_MS = 150;
+// Identifies this page load. A position saved by an earlier page load is only
+// trusted when this load is a reload or a Back/Forward (see loadKeepsPosition).
+const DOCUMENT_ID = Math.random().toString(36).slice(2);
 
-type Positions = Record<string, number>;
+interface SavedPosition {
+  path: string; // pathname + hash the position belongs to
+  y: number;
+  doc: string; // DOCUMENT_ID of the page load that saved it
+}
+
+type Positions = Record<string, SavedPosition>;
+
+function isSavedPosition(value: unknown): value is SavedPosition {
+  if (typeof value !== "object" || value === null) return false;
+  const { path, y, doc } = value as Partial<SavedPosition>;
+  return (
+    typeof path === "string" &&
+    typeof doc === "string" &&
+    typeof y === "number" &&
+    Number.isFinite(y)
+  );
+}
 
 function readPositions(): Positions {
   try {
-    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) ?? "{}") as Positions;
+    const parsed: unknown = JSON.parse(
+      sessionStorage.getItem(STORAGE_KEY) ?? "{}",
+    );
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+      return {};
+    }
+    const positions: Positions = {};
+    for (const [key, value] of Object.entries(parsed)) {
+      if (isSavedPosition(value)) positions[key] = value;
+    }
+    return positions;
   } catch {
     return {};
   }
@@ -22,9 +52,31 @@ function writePositions(positions: Positions) {
   }
 }
 
+/** A malformed hash such as "#%E0%A4%A" must not crash the app. */
+function safeDecode(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/**
+ * Every page load without history state gets the history key "default", so a
+ * page the visitor typed or followed a link to ("navigate") must not inherit
+ * an older load's position; only a reload or a Back/Forward into the page may.
+ */
+function loadKeepsPosition(): boolean {
+  const entry = performance.getEntriesByType("navigation")[0] as
+    | PerformanceNavigationTiming
+    | undefined;
+  return entry?.type === "reload" || entry?.type === "back_forward";
+}
+
 /**
  * Keeps scroll position correct on route changes:
- * - Back/Forward (POP) restores the position the visitor had on that entry;
+ * - Back/Forward (POP) restores the position the visitor had on that entry,
+ *   if the entry still shows the same pathname and hash;
  * - a URL with a hash (for example "/#about") scrolls to that section;
  * - any other navigation starts at the top of the page.
  *
@@ -36,6 +88,7 @@ export function ScrollManager() {
   const { pathname, hash, key } = useLocation();
   const navigationType = useNavigationType();
   const currentKey = useRef(key);
+  const currentPath = useRef(pathname + hash);
   const positions = useRef<Positions | null>(null);
 
   if (positions.current === null) positions.current = readPositions();
@@ -61,7 +114,11 @@ export function ScrollManager() {
       writePositions(saved);
     };
     const onScroll = () => {
-      saved[currentKey.current] = window.scrollY;
+      saved[currentKey.current] = {
+        path: currentPath.current,
+        y: window.scrollY,
+        doc: DOCUMENT_ID,
+      };
       if (!timer) timer = setTimeout(persist, PERSIST_DELAY_MS);
     };
 
@@ -70,23 +127,27 @@ export function ScrollManager() {
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("pagehide", persist);
-      if (timer) clearTimeout(timer);
+      // Keep a pending position instead of dropping it with the timer.
+      if (timer) persist();
     };
   }, []);
 
   useLayoutEffect(() => {
+    const path = pathname + hash;
     currentKey.current = key;
+    currentPath.current = path;
 
     if (navigationType === "POP") {
       const saved = positions.current?.[key];
-      if (saved !== undefined) {
-        window.scrollTo({ top: saved, left: 0, behavior: "instant" });
+      const trusted = saved?.doc === DOCUMENT_ID || loadKeepsPosition();
+      if (saved && saved.path === path && trusted) {
+        window.scrollTo({ top: saved.y, left: 0, behavior: "instant" });
         return;
       }
     }
 
     if (hash) {
-      const target = document.getElementById(decodeURIComponent(hash.slice(1)));
+      const target = document.getElementById(safeDecode(hash.slice(1)));
       if (target) {
         target.scrollIntoView();
         return;
