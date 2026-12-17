@@ -29,11 +29,6 @@ function ImageCarousel({ project, slides }: ImageCarouselProps) {
   const [direction, setDirection] = useState(0);
   const showControls = slides.length > 1;
 
-  useEffect(() => {
-    setCurrentIndex(0);
-    setDirection(0);
-  }, [project.id]);
-
   const paginate = useCallback(
     (newDirection: number) => {
       setDirection(newDirection);
@@ -91,7 +86,7 @@ function ImageCarousel({ project, slides }: ImageCarouselProps) {
             <img
               src={currentSlide}
               alt={`${project.title} screenshot ${currentIndex + 1}`}
-              className="h-full w-full object-fill"
+              className="h-full w-full bg-black/30 object-contain"
               draggable={false}
             />
           ) : (
@@ -225,7 +220,7 @@ export function ProjectModal({ project, onClose }: ProjectModalProps) {
             aria-modal="true"
             aria-labelledby="project-modal-title"
           >
-            <ImageCarousel project={project} slides={slides} />
+            <ImageCarousel key={project.id} project={project} slides={slides} />
 
             <div className="modal-scrollbar min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-4">
               <h2
