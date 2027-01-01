@@ -87,13 +87,15 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
       return
     }
     let over = false
+    let failed = false
     let made: Scene<D> | null = null
     let again: ReturnType<typeof setTimeout> | undefined
     let size = ''
 
     /** the standing picture takes over, and the 3D gets one new try */
     const fail = (e?: unknown) => {
-      if (over) return
+      if (over || failed) return
+      failed = true // one failure can arrive twice: as a loss, and as an error from the loading
       if (e) console.warn('The 3D failed, the standing picture takes its place.', e)
       setLosses((n) => (e instanceof NoGraphics ? TRIES : n + 1))
       if (!(e instanceof NoGraphics)) setResting(true)

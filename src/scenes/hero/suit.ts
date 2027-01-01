@@ -1,5 +1,6 @@
 import { NoGraphics } from '../../engine/scene'
 import { loseContext, makeProgram, type Program } from './gl'
+import { Pace } from './pace'
 import { SUIT_KEPT, SUIT_LIGHT, WHOLE_WINDOW } from './suit.glsl'
 
 interface Box {
@@ -41,11 +42,9 @@ export class Suit {
   private keptFor = ''
   private need = true
   private wanted: SuitLight | null = null
-  /** pixels for each CSS pixel: now, at best, and while something moves */
-  private sharpness = 1
-  private sharpest = 1
-  private whileMoving = 1
-  private speed = { average: 0, count: 0, before: 0, beforeSharpness: 1, done: false }
+  /** pixels for each CSS pixel */
+  private sharpness = 0
+  private speed = new Pace(1)
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -64,49 +63,23 @@ export class Suit {
     this.width = width
     this.height = height
     this.keptFor = ''
-    this.speed = { average: 0, count: 0, before: 0, beforeSharpness: 1, done: false }
-    this.sharpest = this.whileMoving = Math.min(pixelRatio, width * height > 2.2e6 ? 1 : 1.5)
+    this.speed = new Pace(Math.min(pixelRatio, width * height > 2.2e6 ? 1 : 1.5))
     this.sharpness = 0
-    this.sharpen(this.sharpest)
+    this.pace(0, false)
     if (!this.lamp.x) {
       this.lamp.x = width * 0.3
       this.lamp.y = height * 0.16
     }
   }
 
-  private sharpen(k: number) {
+  /** took: real milliseconds since the last picture, or 0 */
+  pace(took: number, moving: boolean) {
+    const k = this.speed.next(took, moving)
     if (k === this.sharpness) return
     this.sharpness = k
     this.canvas.width = Math.round(this.width * k)
     this.canvas.height = Math.round(this.height * k)
     this.need = true
-  }
-
-  /**
-   * A slow computer gets fewer pixels while something moves, never a stuttering card. At rest it is always sharp.
-   * If fewer pixels do not help, the sharp picture comes back. took: real milliseconds since the last picture.
-   */
-  pace(took: number, moving: boolean) {
-    const q = this.speed
-    if (moving && took && took < 1500 && !q.done) {
-      q.average = q.count ? q.average * 0.8 + took * 0.2 : took
-      if (++q.count >= 9 && q.average >= 25) this.slower()
-    }
-    this.sharpen(moving ? this.whileMoving : this.sharpest)
-  }
-
-  private slower() {
-    const q = this.speed
-    q.count = 0
-    if (q.before && q.average > q.before * 0.85) {
-      q.done = true
-      this.whileMoving = q.beforeSharpness
-    } else if (this.whileMoving <= 0.5) q.done = true
-    else {
-      q.before = q.average
-      q.beforeSharpness = this.whileMoving
-      this.whileMoving = Math.max(0.5, this.whileMoving * (q.average > 60 ? 0.5 : 0.7))
-    }
   }
 
   ripple(x: number, y: number, strength: number) {

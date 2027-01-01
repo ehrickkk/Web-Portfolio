@@ -31,6 +31,8 @@ let total = 0
 
 /** How many pictures were drawn since the start. Stands still when nothing moves. */
 export const picturesDrawn = () => total
+/** Nothing moves, and no picture is asked for. */
+export const isAsleep = () => ![...tasks].some((t) => t.running)
 
 function tick(now: number) {
   frame = 0

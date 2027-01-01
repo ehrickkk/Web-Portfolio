@@ -43,7 +43,13 @@ export function Hero() {
       room() {
         const top = stage.current?.getBoundingClientRect().top ?? 0
         const bar = stage.current?.querySelector('header')?.getBoundingClientRect().bottom ?? top
-        return { bar: bar - top, foot: foot.current?.offsetHeight ?? 0 }
+        // Always with the line "turn the card", also while it is not shown. So the card never changes its size.
+        const line = foot.current?.querySelector<HTMLElement>('#how')
+        const display = line?.style.display ?? ''
+        if (line) line.style.display = ''
+        const height = foot.current?.offsetHeight ?? 0
+        if (line) line.style.display = display
+        return { bar: bar - top, foot: height }
       },
     }),
     [],

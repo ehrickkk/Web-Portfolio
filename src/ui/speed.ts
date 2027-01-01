@@ -1,4 +1,4 @@
-import { picturesDrawn } from '../engine/loop'
+import { isAsleep, picturesDrawn } from '../engine/loop'
 
 /** pictures slower than this are seen as a jerk */
 const SLOW = 34
@@ -51,6 +51,7 @@ export function showSpeed() {
     const slow = frames.filter((f) => f.took > SLOW).length
     const seen = performance.getEntriesByName('hero-seen')[0]?.startTime ?? 0
     box.dataset.drawn = String(picturesDrawn())
+    box.dataset.asleep = String(isAsleep())
     box.textContent = [
       `${perSecond} pictures per second`,
       'Last 10 seconds:',
@@ -60,7 +61,7 @@ export function showSpeed() {
       `  words there ${seconds(largest)}`,
       `  hero there ${seconds(seen)}`,
       `  longest wait ${Math.round(longest)} ms`,
-      `  3D pictures ${picturesDrawn()}`,
+      `  3D pictures ${picturesDrawn()}${isAsleep() ? ', asleep' : ''}`,
       `${innerWidth} x ${innerHeight}, ${Math.round(devicePixelRatio * 100) / 100}x`,
     ].join('\n')
   }

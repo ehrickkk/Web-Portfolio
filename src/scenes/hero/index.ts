@@ -114,8 +114,11 @@ class Hero implements Scene<HeroData> {
   }
 
   progress(place: number) {
-    const { card, pins } = this
-    pins.camera = this.camera.move(place, this.plan, this.words.left)
+    const { card, pins, camera } = this
+    const before = camera.place
+    pins.camera = camera.move(place, this.plan, this.words.left)
+    // Coming back: what was not drawn so far away is drawn again, before anybody can see it.
+    for (const limit of [this.calm ? FADED : 0.1, 0.999]) if (before >= limit && place < limit) this.loop.poke()
     // Nobody sees the card any more: do not draw it.
     const visible = place < (this.calm ? FADED : 0.43) && !this.plan.card.hidden
     if (card.stage.scene.visible !== visible) {
@@ -270,6 +273,15 @@ export const makeHero: MakeScene<HeroData> = async (host, { data, calm, place, o
   const { bar, foot } = data.room()
   const plan = planHero(clientWidth, clientHeight, bar, foot)
   const open: { dispose(): void }[] = []
+  // From the first moment on: the graphics can also go away while everything is still loading.
+  let lost = false
+  for (const canvas of [made.suit, made.pins, made.card])
+    canvas.addEventListener('webglcontextlost', () => {
+      // dispose() gives the graphics back on purpose. Only a loss that nobody asked for is news.
+      if (lost || !made.layers.root.isConnected) return
+      lost = true
+      onEvent({ type: 'lost' })
+    })
   try {
     const suit = new Suit(made.suit)
     open.push(suit)
@@ -284,14 +296,6 @@ export const makeHero: MakeScene<HeroData> = async (host, { data, calm, place, o
     const pins = new Pins(made.pins, plan, ratio, calm)
     open.push(pins)
 
-    let lost = false
-    for (const canvas of [made.suit, made.pins, made.card])
-      canvas.addEventListener('webglcontextlost', () => {
-        // dispose() gives the graphics back on purpose. Only a loss that nobody asked for is news.
-        if (lost || !made.layers.root.isConnected) return
-        lost = true
-        onEvent({ type: 'lost' })
-      })
     const hideCard = (hide: boolean) => {
       hidden = hide
       tell(card.facing)

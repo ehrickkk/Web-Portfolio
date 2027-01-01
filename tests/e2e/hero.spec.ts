@@ -53,19 +53,61 @@ const middleOf = async (page: Page) => {
   if (!box) throw new Error('The card has no place')
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, ...{ w: box.width, h: box.height } }
 }
+/** takes the graphics away, like a browser that runs out of them */
+const lose = (page: Page) =>
+  page.evaluate(() => {
+    const canvas = document.querySelector('[data-scene] canvas') as HTMLCanvasElement
+    canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext()
+  })
+/** how much of two pictures is different, in per cent */
+const difference = (page: Page, a: Buffer, b: Buffer) =>
+  page.evaluate(async (pictures) => {
+    const [x, y] = await Promise.all(
+      pictures.map(async (data) => {
+        const image = new Image()
+        image.src = `data:image/png;base64,${data}`
+        await image.decode()
+        const { width, height } = image
+        const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d')!
+        context.drawImage(image, 0, 0)
+        return context.getImageData(0, 0, width, height).data
+      }),
+    )
+    let n = 0
+    for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) > 16) n++
+    return (400 * n) / x.length
+  }, [a.toString('base64'), b.toString('base64')])
 /** scrolls the camera: 0 is the hero, 1 is About */
 const camera = (page: Page, place: number) =>
   page.evaluate((p) => {
     const section = document.getElementById('top')!
     window.scrollTo(0, (section.offsetHeight - (section.firstElementChild as HTMLElement).offsetHeight) * p)
   }, place)
+/** What the speed display says now. It writes twice a second, so wait for a new answer. */
+const display = (page: Page) =>
+  page.evaluate(async () => {
+    const picture = () => new Promise(requestAnimationFrame)
+    await new Promise((done) => setTimeout(done, 600))
+    await picture()
+    await picture()
+    const { drawn, asleep } = document.getElementById('speed')!.dataset
+    return { drawn: Number(drawn), asleep: asleep === 'true' }
+  })
 /** pictures drawn in this time */
 async function drawnIn(page: Page, ms: number) {
-  const read = () => page.locator('#speed').getAttribute('data-drawn').then(Number)
-  await page.waitForTimeout(600)
-  const before = await read()
+  const before = (await display(page)).drawn
   await page.waitForTimeout(ms)
-  return (await read()) - before
+  return (await display(page)).drawn - before
+}
+/**
+ * The card has fallen and hangs still. Counting pictures is not enough: a computer without a graphics card can need
+ * seconds for one picture. And before the fall the loop sleeps too, with the card far above the window.
+ */
+async function rest(page: Page) {
+  await expect
+    .poll(async () => (await display(page)).asleep && (await middleOf(page)).y > 0, { timeout: 150_000, intervals: [300] })
+    .toBe(true)
+  expect(await drawnIn(page, 1000), 'nothing is drawn at rest').toBe(0)
 }
 
 test.describe('standing still (reduced motion)', () => {
@@ -171,7 +213,7 @@ test.describe('standing still (reduced motion)', () => {
     expect(bad).toEqual([])
   })
 
-  for (const [width, height] of [[1280, 720], [390, 844], [320, 568], [320, 380]])
+  for (const [width, height] of [[1280, 720], [390, 844], [320, 700], [320, 568], [320, 380]])
   test(`very large text stays readable at ${width} × ${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height })
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = '200%')))
@@ -193,10 +235,37 @@ test.describe('standing still (reduced motion)', () => {
     expect(cut).toEqual([])
   })
 
+  test('let go, the card hangs still at once, and a finger that scrolls leaves the light alone', async ({ page, browserName }) => {
+    await open3D(page, '/?speed')
+    await rest(page)
+    const home = await middleOf(page)
+    await page.mouse.move(home.x, home.y)
+    await page.mouse.down()
+    await page.mouse.move(home.x + 90, home.y, { steps: 4 })
+    await expect.poll(async () => (await middleOf(page)).x - home.x, { timeout: 30_000 }).toBeGreaterThan(30)
+    const before = (await display(page)).drawn
+    await page.mouse.up()
+    await rest(page)
+    expect(Math.abs((await middleOf(page)).x - home.x)).toBeLessThan(1)
+    expect((await display(page)).drawn - before, 'no swinging').toBeLessThan(60)
+
+    if (browserName !== 'chromium') return
+    await page.addStyleTag({ content: '#speed { display: none !important }' })
+    await page.mouse.move(home.x, home.y)
+    await page.mouse.down()
+    await rest(page)
+    const light = await page.screenshot()
+    // This is what Chrome sends when it takes the finger for scrolling: the place is 0, 0.
+    await card(page).dispatchEvent('pointercancel', { pointerId: 1, clientX: 0, clientY: 0, bubbles: true })
+    await rest(page)
+    expect(await difference(page, light, await page.screenshot())).toBe(0)
+  })
+
   test('standing still, nothing is drawn', async ({ page }) => {
-    await open(page, '/?speed')
+    const kind = await open(page, '/?speed')
     await page.mouse.move(5, 5)
-    await expect.poll(() => drawnIn(page, 700), { timeout: 40_000 }).toBe(0)
+    if (kind === '3d') await rest(page)
+    else expect(await drawnIn(page, 700)).toBe(0)
   })
 })
 
@@ -240,40 +309,68 @@ test.describe('if something goes wrong', () => {
 
   test('lost graphics: first the standing picture, then one new try, then the standing picture for good', async ({ page }) => {
     await open3D(page)
-    const lose = () =>
-      page.evaluate(() => {
-        const canvas = document.querySelector('[data-scene] canvas') as HTMLCanvasElement
-        canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext()
-      })
-    await lose()
+    await lose(page)
     await expect(scene(page)).not.toHaveAttribute('data-scene', '3d')
     await expect(page.getByText('Software should fit like a good suit.')).toBeVisible()
     await expect(scene(page), 'the new try').toHaveAttribute('data-scene', '3d', { timeout: 45_000 })
     await expect(page.locator('[data-scene] canvas')).toHaveCount(3)
     await turnButton(page).click()
     await expect(turnButton(page), 'the new card can be turned').toHaveText('turn it back')
-    await lose()
+    await lose(page)
     await expect(scene(page)).toHaveAttribute('data-scene', 'standing', { timeout: 20_000 })
     await page.waitForTimeout(2500)
     await expect(scene(page)).toHaveAttribute('data-scene', 'standing')
   })
 
-  for (const place of [0.3, 0.7])
-    test(`a scene that starts again at place ${place} looks the same as before`, async ({ page, browserName }) => {
+  // At the start, in the middle of the camera move, and when the hero is already gone. The last one is a phone.
+  for (const [place, width, height] of [[0.3, 1280, 720], [0.7, 1280, 720], [0, 360, 640]])
+    test(`a scene that starts again at place ${place}, ${width} × ${height}, looks the same as before`, async ({ page, browserName }) => {
       test.skip(browserName !== 'chromium', 'only Chrome draws exactly the same picture twice here')
+      await page.setViewportSize({ width, height })
       await open(page)
       await camera(page, place)
       await page.waitForTimeout(1200)
       const before = await page.screenshot()
-      await page.evaluate(() => {
-        const canvas = document.querySelector('[data-scene] canvas') as HTMLCanvasElement
-        canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext()
-      })
+      await lose(page)
       await expect(scene(page)).not.toHaveAttribute('data-scene', '3d')
       await expect(scene(page)).toHaveAttribute('data-scene', '3d', { timeout: 45_000 })
       await page.waitForTimeout(1200)
       expect((await page.screenshot()).equals(before), 'the same picture').toBe(true)
     })
+
+  test('a new window size looks the same as a fresh start', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'only Chrome draws exactly the same picture twice here')
+    await page.setViewportSize({ width: 900, height: 420 })
+    await open(page)
+    await page.setViewportSize({ width: 400, height: 560 })
+    await page.waitForTimeout(2500)
+    const resized = await page.screenshot()
+    await page.reload()
+    await shown(page)
+    await page.waitForTimeout(2500)
+    expect((await page.screenshot()).equals(resized), 'the same picture').toBe(true)
+  })
+
+  test('graphics lost while the 3D is still loading: the page stays readable, and the 3D comes with the new try', async ({ page }) => {
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown
+      let first = true
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...rest: unknown[]) {
+        const context = original.call(this, kind, ...rest)
+        if (kind === 'webgl2' && context && first) {
+          first = false
+          setTimeout(() => (context as WebGL2RenderingContext).getExtension('WEBGL_lose_context')!.loseContext(), 20)
+        }
+        return context
+      } as typeof HTMLCanvasElement.prototype.getContext
+    })
+    await page.goto('/')
+    test.skip(test.info().project.name === 'firefox', 'Firefox has no 3D on this computer')
+    await expect(scene(page)).toHaveAttribute('data-scene', 'standing', { timeout: 45_000 })
+    await expect(scene(page)).toHaveAttribute('data-scene', '3d', { timeout: 60_000 })
+    await turnButton(page).click()
+    await expect(turnButton(page)).toHaveText('turn it back')
+  })
 
   test('the 3D code cannot be loaded: the standing picture takes its place', async ({ page }) => {
     await page.route('**/assets/three-*.js', (route) => route.abort())
@@ -304,8 +401,7 @@ test.describe('with movement', () => {
   test('the card falls, rests, can be dragged and thrown, and then nothing is drawn', async ({ page }) => {
     const bad = watch(page)
     await open3D(page, '/?speed')
-    const rest = () => expect.poll(() => drawnIn(page, 1500), { timeout: 150_000 }).toBe(0)
-    await rest()
+    await rest(page)
     const home = await middleOf(page)
     expect(Math.abs(home.x - 320)).toBeLessThan(60)
     await expect(turnButton(page)).toHaveText('turn the card')
@@ -327,7 +423,7 @@ test.describe('with movement', () => {
       await page.waitForTimeout(150)
     }
     await page.mouse.move(2, 2)
-    await rest()
+    await rest(page)
     const back = await middleOf(page)
     expect(Math.hypot(back.x - home.x, back.y - home.y)).toBeLessThan(2)
     expect(bad).toEqual([])
@@ -349,9 +445,27 @@ test.describe('with movement', () => {
       }, what === 'press')
       await open3D(page, '/?speed')
       await expect(scene(page)).toHaveAttribute('data-caught', 'turn the card', { timeout: 30_000 })
-      await expect.poll(() => drawnIn(page, 1500), { timeout: 150_000 }).toBe(0)
+      await rest(page)
       await expect(turnButton(page)).toHaveText(words)
     })
+
+  test('a scene that starts further down looks right when the visitor scrolls up', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'one browser is enough for this picture')
+    await open3D(page, '/?speed')
+    await rest(page)
+    await page.addStyleTag({ content: '#speed { display: none !important }' })
+    const first = await page.screenshot()
+    await camera(page, 0.7)
+    await lose(page)
+    await expect(scene(page)).not.toHaveAttribute('data-scene', '3d')
+    await expect(scene(page)).toHaveAttribute('data-scene', '3d', { timeout: 60_000 })
+    // Slowly: between two places the drawing falls asleep.
+    for (const place of [0.55, 0.4, 0.25, 0.12, 0.08, 0.04, 0]) {
+      await camera(page, place)
+      await expect.poll(async () => (await display(page)).asleep, { timeout: 60_000 }).toBe(true)
+    }
+    expect(await difference(page, first, await page.screenshot())).toBeLessThan(0.5)
+  })
 
   test('scrolled away or in another tab, nothing is drawn', async ({ page }) => {
     await open3D(page, '/?speed')
