@@ -3,7 +3,8 @@
  * A scene only draws. All words, links and buttons belong to React, so the page is complete without any scene.
  */
 export interface ScenePointer {
-  kind: 'move' | 'press' | 'release' | 'leave'
+  /** `cancel`: the browser took the finger for scrolling. `push`: an arrow key, x and y are its direction */
+  kind: 'move' | 'press' | 'release' | 'cancel' | 'leave' | 'push'
   /** pixels from the top left corner of the scene */
   x: number
   y: number

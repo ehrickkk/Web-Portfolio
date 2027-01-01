@@ -19,3 +19,6 @@ const app = (
 // A finished page is taken over as it is. Only the development server starts with an empty one.
 if (root.firstElementChild) hydrateRoot(root, app)
 else createRoot(root).render(app)
+
+// Only with ?speed at the end of the address: numbers for a test on a real phone. It goes away in step 9.
+if (new URLSearchParams(window.location.search).has('speed')) void import('./ui/speed').then((m) => m.showSpeed())

@@ -16,6 +16,8 @@ export default defineConfig({
       use: {
         ...devices['Desktop Chrome'],
         launchOptions: {
+          // another Chrome than the one of Playwright, for example one with faster software graphics
+          executablePath: process.env.CHROME_PATH || undefined,
           args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
         },
       },

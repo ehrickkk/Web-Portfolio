@@ -1,0 +1,77 @@
+/* The layers of the hero, from back to front. Words, links and buttons lie above them and belong to React. */
+.layers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.layers > *,
+.word > *,
+.word svg {
+  position: absolute;
+}
+.page,
+.layers > canvas,
+.suit,
+.cardLayer,
+.word,
+.word > * {
+  inset: 0;
+}
+.layers > canvas {
+  width: 100%;
+  height: 100%;
+}
+.layers > canvas,
+.suit,
+.cardLayer,
+.word {
+  transform-origin: 0 0;
+}
+/* behind the suit: the photo of the first moment of About, on its cream page */
+.page {
+  overflow: hidden;
+  background: #f5f3eb;
+  visibility: hidden;
+}
+.page img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: none;
+  transform-origin: 0 0;
+  will-change: transform;
+  -webkit-mask-image: linear-gradient(90deg, #0000, #000 3%, #000 97%, #0000), linear-gradient(#0000, #000 3%);
+  mask-image: linear-gradient(90deg, #0000, #000 3%, #000 97%, #0000), linear-gradient(#0000, #000 3%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+}
+/* the name in flat letters, light on the suit and dark on the cream page */
+.word svg {
+  left: 0;
+  top: 0;
+  display: block;
+  width: 100%;
+  overflow: visible;
+  fill: #f5f3eb;
+}
+.copy {
+  visibility: hidden;
+}
+.pins .word {
+  display: none;
+}
+/* the standing picture for browsers without 3D */
+.suit {
+  background: #101110 url('./img/suit.webp') 50% 0 / cover;
+}
+.upright .suit {
+  filter: brightness(0.4);
+}
+.flatCard {
+  position: absolute;
+  left: 0;
+  top: 0;
+  aspect-ratio: 480 / 830;
+  background: url('./img/flatcard.webp') 0 0 / 100% 100%;
+}
