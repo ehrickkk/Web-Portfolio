@@ -6,9 +6,10 @@ import { planHero, type Plan } from './plan'
 import { Words } from './words'
 
 /** The hero without 3D: the same picture, standing still. The camera move works here too. */
-export const makeStandingHero: MakeScene<HeroData> = async (host, { data, calm, onEvent }) => {
+export const makeStandingHero: MakeScene<HeroData> = async (host, { data, calm, place }) => {
   const { layers, flatCard } = layersStanding(host)
   const camera = new Camera(layers, calm)
+  camera.place = place
   let plan: Plan | null = null
   let words: Words | null = null
   let room = data.room
@@ -24,18 +25,20 @@ export const makeStandingHero: MakeScene<HeroData> = async (host, { data, calm, 
     if (words) words.size(plan)
     else words = new Words(layers.words, plan, true)
     new Words(layers.copies, plan, true)
+    flatCard.hidden = plan.card.hidden
     const k = plan.card.w / 320
     flatCard.style.width = `${480 * k}px`
     flatCard.style.transform = `translate(${plan.card.cx - 240 * k}px,${plan.card.cy - 600 * k}px)`
     move(camera.place)
   }
-  queueMicrotask(() => onEvent({ type: 'ready' }))
+  const resize = (width: number, height: number) => {
+    size = [width, height]
+    lay()
+  }
+  resize(host.clientWidth, host.clientHeight)
+  layers.show()
   return {
-    resize(width, height) {
-      size = [width, height]
-      lay()
-      layers.show()
-    },
+    resize,
     progress: move,
     update(next) {
       room = next.room

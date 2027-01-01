@@ -33,8 +33,8 @@ export function Hero() {
   const foot = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLButtonElement>(null)
   const finger = useRef<number | null>(null)
-  const [portrait, setPortrait] = useState(false)
-  const [ready, setReady] = useState(false)
+  /** the side of the card, or none if the window has no room for it */
+  const [side, setSide] = useState('el')
 
   const data = useMemo<HeroData>(
     () => ({
@@ -49,15 +49,10 @@ export function Hero() {
     [],
   )
   const onEvent = useCallback((e: SceneEvent) => {
-    if (e.type === 'select') setPortrait(e.id === 'portrait')
-    else if (e.type === 'ready') {
-      performance.mark('hero-ready')
-      setReady(true)
-    }
-    else if (e.type === 'lost') setReady(false)
+    if (e.type === 'select' && e.id) setSide(e.id)
   }, [])
-  const { scene, flat } = useScene<HeroData>({ section, host, data, with3D, standing, onEvent })
-  const active = ready && !flat
+  const { scene, shown, progress } = useScene<HeroData>({ section, host, data, with3D, standing, onEvent })
+  const active = shown === '3d' && side !== 'none'
 
   useEffect(
     () =>
@@ -66,7 +61,7 @@ export function Hero() {
         if (!box) return
         const stageHeight = stage.current?.offsetHeight ?? height
         const place = placeIn(box.top, box.height, stageHeight)
-        scene.current?.progress(place)
+        progress(place)
         const left = wordsLeft(place)
         if (foot.current) {
           foot.current.style.opacity = String(left)
@@ -74,8 +69,7 @@ export function Hero() {
         }
         if (card.current) card.current.style.display = place > 0.03 ? 'none' : ''
       }),
-    // `ready`: a new scene has to hear the place at once, also when nobody scrolls
-    [scene, ready],
+    [progress],
   )
 
   // The button lies exactly over the card, wherever it swings.
@@ -96,6 +90,18 @@ export function Hero() {
     follow()
     return afterDraw(follow)
   }, [active, scene])
+
+  // For the speed display: the moment when the hero can really be seen.
+  useEffect(() => {
+    if (shown === 'waiting') return
+    const seen = () => {
+      stop()
+      performance.mark('hero-seen')
+    }
+    const stop = shown === '3d' ? afterDraw(seen) : () => {}
+    if (shown === 'standing') seen()
+    return stop
+  }, [shown])
 
   const send = (kind: ScenePointer['kind'], e: PointerEvent) => {
     const box = stage.current?.getBoundingClientRect()
@@ -124,14 +130,14 @@ export function Hero() {
     e.preventDefault()
     scene.current?.pointer({ kind: 'push', x: arrow[0], y: arrow[1], touch: false })
   }
-  const turn = () => scene.current?.select(portrait ? 'el' : 'portrait')
+  const turn = () => scene.current?.select(side === 'portrait' ? 'el' : 'portrait')
 
   return (
     <section id="top" ref={section} className={css.run} aria-labelledby="name">
       <div
         ref={stage}
         className={css.stage}
-        data-scene={ready ? (flat ? 'standing' : '3d') : 'waiting'}
+        data-scene={shown}
         onPointerMove={(e) => {
           if (finger.current !== null && e.pointerId !== finger.current) return
           if (finger.current !== null) card.current?.classList.add(css.held)
@@ -171,10 +177,10 @@ export function Hero() {
             <p className={css.say}>{site.hero.line}</p>
             <p className={css.small}>{site.hero.small}</p>
           </div>
-          <p id="how" className={css.how} style={flat ? { display: 'none' } : undefined}>
+          <p id="how" className={css.how} style={shown === 'standing' || side === 'none' ? { display: 'none' } : undefined}>
             <span>{site.hero.drag}&nbsp;</span>
             <button type="button" onClick={turn} disabled={!active}>
-              {portrait ? site.hero.turnBack : site.hero.turn}
+              {side === 'portrait' ? site.hero.turnBack : site.hero.turn}
             </button>
           </p>
         </div>

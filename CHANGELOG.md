@@ -17,6 +17,9 @@ Added
 
 Changed
 - On phones, a finger that starts on the card can scroll the page up and down. Sideways swings the card. In the preview the page did not scroll there.
+- On a slow computer, suit and name lose sharpness only while something moves. At rest they are always sharp. In the preview they could stay coarse.
+- With reduced motion, the card hangs still at once when it is let go, and it fades together with the suit. In the preview it swung back, and disappeared in the middle of the change.
+- In a very small window with very large text there is no room for the card. Then it is left out, and the words stay readable.
 
 ### Step 1: foundation of the new site
 

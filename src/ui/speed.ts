@@ -5,7 +5,7 @@ const SLOW = 34
 const LAST = 10_000
 
 /**
- * The speed display for a test on a real phone: pictures per second and the slowest picture.
+ * The speed display for a test on a real phone: pictures per second, the slowest picture, and the longest wait.
  * It only appears with ?speed at the end of the address, and goes away in step 9.
  */
 export function showSpeed() {
@@ -16,22 +16,30 @@ export function showSpeed() {
   document.body.append(box)
 
   let largest = 0
-  try {
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) largest = entry.startTime
-    }).observe({ type: 'largest-contentful-paint', buffered: true })
-  } catch {
-    // Older Safari cannot measure this.
+  /** the longest time in which the page could not answer */
+  let longest = 0
+  const observe = (type: string, tell: (entry: PerformanceEntry) => void) => {
+    try {
+      new PerformanceObserver((list) => list.getEntries().forEach(tell)).observe({ type, buffered: true })
+    } catch {
+      // Safari cannot measure everything.
+    }
   }
+  observe('largest-contentful-paint', (e) => (largest = e.startTime))
+  observe('longtask', (e) => (longest = Math.max(longest, e.duration)))
 
   let frames: { at: number; took: number }[] = []
   let last = 0
   let shown = 0
+  // A pause in another tab is not the fault of the page. Every other pause counts.
+  document.addEventListener('visibilitychange', () => (last = 0))
   const seconds = (ms: number) => (ms ? `${(ms / 1000).toFixed(1)} s` : 'unknown')
   const tick = (now: number) => {
     requestAnimationFrame(tick)
-    // After the tab was away the pause is not the fault of the page.
-    if (last && now - last < 1000) frames.push({ at: now, took: now - last })
+    if (last) {
+      frames.push({ at: now, took: now - last })
+      longest = Math.max(longest, now - last)
+    }
     last = now
     if (now - shown < 500) return
     shown = now
@@ -41,16 +49,18 @@ export function showSpeed() {
     const perSecond = sum ? Math.round((1000 * recent.length) / sum) : 0
     const slowest = Math.round(Math.max(0, ...frames.map((f) => f.took)))
     const slow = frames.filter((f) => f.took > SLOW).length
-    const ready = performance.getEntriesByName('hero-ready')[0]?.startTime ?? 0
+    const seen = performance.getEntriesByName('hero-seen')[0]?.startTime ?? 0
     box.dataset.drawn = String(picturesDrawn())
     box.textContent = [
       `${perSecond} pictures per second`,
-      `Last 10 seconds:`,
+      'Last 10 seconds:',
       `  slowest ${slowest} ms`,
       `  ${slow} of ${frames.length} slow`,
-      `3D pictures ${picturesDrawn()}`,
-      `Words there ${seconds(largest)}`,
-      `Hero ready ${seconds(ready)}`,
+      'Since the start:',
+      `  words there ${seconds(largest)}`,
+      `  hero there ${seconds(seen)}`,
+      `  longest wait ${Math.round(longest)} ms`,
+      `  3D pictures ${picturesDrawn()}`,
       `${innerWidth} x ${innerHeight}, ${Math.round(devicePixelRatio * 100) / 100}x`,
     ].join('\n')
   }

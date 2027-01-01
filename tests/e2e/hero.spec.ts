@@ -19,10 +19,27 @@ function watch(page: Page) {
   })
   return bad
 }
-async function open(page: Page, address = '/') {
-  await page.goto(address)
+const shown = async (page: Page) => {
   await expect(scene(page)).not.toHaveAttribute('data-scene', 'waiting', { timeout: 45_000 })
   return (await scene(page).getAttribute('data-scene')) as '3d' | 'standing'
+}
+/** Opens the page. Chrome must always show the 3D, or a broken 3D would only look like a skipped test. */
+async function open(page: Page, address = '/') {
+  await page.goto(address)
+  const kind = await shown(page)
+  if (test.info().project.name === 'chromium') expect(kind, 'Chrome shows the 3D').toBe('3d')
+  return kind
+}
+/** The Safari engine sometimes needs its second try. Firefox has no 3D on most test computers. */
+async function open3D(page: Page, address = '/') {
+  await page.goto(address)
+  const name = test.info().project.name
+  test.skip(name === 'firefox' && (await shown(page)) !== '3d', 'Firefox has no 3D on this computer')
+  if (name === 'webkit') {
+    const has3D = await page.evaluate(() => !!document.createElement('canvas').getContext('webgl2'))
+    test.skip(!has3D, 'the Safari engine has no 3D on this computer')
+  }
+  await expect(scene(page)).toHaveAttribute('data-scene', '3d', { timeout: 60_000 })
 }
 const no3D = (page: Page) =>
   page.addInitScript(() => {
@@ -88,7 +105,7 @@ test.describe('standing still (reduced motion)', () => {
     })
 
   test('the card turns with the button, a tap, and the keyboard', async ({ page }) => {
-    test.skip((await open(page)) !== '3d', 'no 3D in this browser here')
+    await open3D(page)
     const words = turnButton(page)
     await expect(words).toHaveText('turn the card')
     await words.click()
@@ -125,13 +142,14 @@ test.describe('standing still (reduced motion)', () => {
 
   test('another window size moves everything to its new place', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 720 })
-    test.skip((await open(page)) !== '3d', 'no 3D in this browser here')
+    await open3D(page)
     await turnButton(page).click()
     await page.setViewportSize({ width: 390, height: 844 })
-    await expect.poll(async () => Math.round((await middleOf(page)).w), { timeout: 15_000 }).toBeGreaterThan(200)
-    const { x, w } = await middleOf(page)
-    expect(x - w / 2).toBeGreaterThan(0)
-    expect(x + w / 2).toBeLessThan(390)
+    const edges = async () => {
+      const { x, w } = await middleOf(page)
+      return w > 200 && x - w / 2 > 0 && x + w / 2 < 390
+    }
+    await expect.poll(edges, { message: 'the whole card is in the new window', timeout: 20_000 }).toBe(true)
     await expect(turnButton(page), 'the side stays').toHaveText('turn it back')
   })
 
@@ -153,14 +171,26 @@ test.describe('standing still (reduced motion)', () => {
     expect(bad).toEqual([])
   })
 
-  test('very large text stays readable', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 720 })
+  for (const [width, height] of [[1280, 720], [390, 844], [320, 568], [320, 380]])
+  test(`very large text stays readable at ${width} × ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height })
     await page.addInitScript(() => document.addEventListener('DOMContentLoaded', () => (document.documentElement.style.fontSize = '200%')))
     await open(page)
-    const box = await page.getByText('Software should fit like a good suit.').boundingBox()
-    expect(box!.x).toBeGreaterThanOrEqual(0)
-    expect(box!.y + box!.height).toBeLessThanOrEqual(720)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+    // the text itself, not its box: the stage cuts what runs out of it
+    const cut = await page.evaluate(() => {
+      const stage = document.querySelector('[data-scene]')!
+      const { bottom } = stage.getBoundingClientRect()
+      return [...stage.querySelectorAll('p, button')]
+        .filter((e) => e.textContent && getComputedStyle(e).display !== 'none' && !getComputedStyle(e).clipPath.startsWith('inset'))
+        .filter((e) => {
+          const range = document.createRange()
+          range.selectNodeContents(e)
+          const r = range.getBoundingClientRect()
+          return r.width > 0 && (r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > bottom + 1)
+        })
+        .map((e) => e.textContent)
+    })
+    expect(cut).toEqual([])
   })
 
   test('standing still, nothing is drawn', async ({ page }) => {
@@ -174,7 +204,8 @@ test.describe('without 3D', () => {
   test('the standing picture is complete, and the camera works', async ({ page }) => {
     const bad = watch(page)
     await no3D(page)
-    expect(await open(page)).toBe('standing')
+    await page.goto('/')
+    expect(await shown(page)).toBe('standing')
     await expect(page.locator('[data-scene] canvas')).toHaveCount(0)
     await expect(page.locator('[data-scene] svg path[d^="M"]')).toHaveCount(5) // EL mark, two words, and their two copies
     await expect(card(page)).toBeHidden()
@@ -191,9 +222,9 @@ test.describe('without 3D', () => {
     expect(bad).toEqual([])
   })
 
-  test('without JavaScript the name, both lines and the menu can be read', async ({ browser }) => {
-    const page = await (await browser.newContext({ javaScriptEnabled: false })).newPage()
-    await page.goto('http://localhost:4173/')
+  test('without JavaScript the name, both lines and the menu can be read', async ({ browser, baseURL }) => {
+    const page = await (await browser.newContext({ javaScriptEnabled: false, baseURL })).newPage()
+    await page.goto('/')
     const name = await page.locator('h1').boundingBox()
     expect(name!.width).toBeGreaterThan(400)
     for (const text of ['Software should fit like a good suit.', 'Web and mobile apps, shaped around the people who use them.'])
@@ -208,7 +239,7 @@ test.describe('if something goes wrong', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
   test('lost graphics: first the standing picture, then one new try, then the standing picture for good', async ({ page }) => {
-    test.skip((await open(page)) !== '3d', 'no 3D in this browser here')
+    await open3D(page)
     const lose = () =>
       page.evaluate(() => {
         const canvas = document.querySelector('[data-scene] canvas') as HTMLCanvasElement
@@ -217,13 +248,32 @@ test.describe('if something goes wrong', () => {
     await lose()
     await expect(scene(page)).not.toHaveAttribute('data-scene', '3d')
     await expect(page.getByText('Software should fit like a good suit.')).toBeVisible()
-    await expect(scene(page)).toHaveAttribute('data-scene', '3d', { timeout: 45_000 })
+    await expect(scene(page), 'the new try').toHaveAttribute('data-scene', '3d', { timeout: 45_000 })
     await expect(page.locator('[data-scene] canvas')).toHaveCount(3)
+    await turnButton(page).click()
+    await expect(turnButton(page), 'the new card can be turned').toHaveText('turn it back')
     await lose()
     await expect(scene(page)).toHaveAttribute('data-scene', 'standing', { timeout: 20_000 })
     await page.waitForTimeout(2500)
     await expect(scene(page)).toHaveAttribute('data-scene', 'standing')
   })
+
+  for (const place of [0.3, 0.7])
+    test(`a scene that starts again at place ${place} looks the same as before`, async ({ page, browserName }) => {
+      test.skip(browserName !== 'chromium', 'only Chrome draws exactly the same picture twice here')
+      await open(page)
+      await camera(page, place)
+      await page.waitForTimeout(1200)
+      const before = await page.screenshot()
+      await page.evaluate(() => {
+        const canvas = document.querySelector('[data-scene] canvas') as HTMLCanvasElement
+        canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext()
+      })
+      await expect(scene(page)).not.toHaveAttribute('data-scene', '3d')
+      await expect(scene(page)).toHaveAttribute('data-scene', '3d', { timeout: 45_000 })
+      await page.waitForTimeout(1200)
+      expect((await page.screenshot()).equals(before), 'the same picture').toBe(true)
+    })
 
   test('the 3D code cannot be loaded: the standing picture takes its place', async ({ page }) => {
     await page.route('**/assets/three-*.js', (route) => route.abort())
@@ -253,7 +303,7 @@ test.describe('with movement', () => {
 
   test('the card falls, rests, can be dragged and thrown, and then nothing is drawn', async ({ page }) => {
     const bad = watch(page)
-    test.skip((await open(page, '/?speed')) !== '3d', 'no 3D in this browser here')
+    await open3D(page, '/?speed')
     const rest = () => expect.poll(() => drawnIn(page, 1500), { timeout: 150_000 }).toBe(0)
     await rest()
     const home = await middleOf(page)
@@ -283,8 +333,28 @@ test.describe('with movement', () => {
     expect(bad).toEqual([])
   })
 
+  // While the card falls, the portrait is in front, and the words below still say "turn the card".
+  for (const [what, words] of [['press', 'turn it back'], ['new window size', 'turn the card']] as const)
+    test(`a ${what} during the fall leaves the right side in front`, async ({ page }) => {
+      await page.addInitScript((press) => {
+        const look = () => {
+          const stage = document.querySelector<HTMLElement>('[data-scene="3d"]')
+          const at = document.getElementById('card')?.getBoundingClientRect()
+          if (!stage || !at?.height || at.bottom < 30) return void requestAnimationFrame(look)
+          stage.dataset.caught = document.querySelector('#how button')!.textContent!
+          if (press) document.querySelector<HTMLElement>('#how button')!.click()
+          else stage.style.width = '900px'
+        }
+        requestAnimationFrame(look)
+      }, what === 'press')
+      await open3D(page, '/?speed')
+      await expect(scene(page)).toHaveAttribute('data-caught', 'turn the card', { timeout: 30_000 })
+      await expect.poll(() => drawnIn(page, 1500), { timeout: 150_000 }).toBe(0)
+      await expect(turnButton(page)).toHaveText(words)
+    })
+
   test('scrolled away or in another tab, nothing is drawn', async ({ page }) => {
-    test.skip((await open(page, '/?speed')) !== '3d', 'no 3D in this browser here')
+    await open3D(page, '/?speed')
     await page.evaluate(() => document.getElementById('contact')!.scrollIntoView())
     await expect.poll(() => drawnIn(page, 600), { timeout: 20_000 }).toBe(0)
     await page.evaluate(() => window.scrollTo(0, 0))
@@ -297,7 +367,27 @@ test.describe('with movement', () => {
   })
 })
 
-test('a finger on the card can still scroll the page', async ({ page }) => {
+test('a finger on the card scrolls the page up and down, and swings the card sideways', async ({ browser, browserName, baseURL }) => {
+  test.skip(browserName !== 'chromium', 'only Chrome can be given real touches here')
+  const context = await browser.newContext({ viewport: { width: 390, height: 700 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce', baseURL })
+  const page = await context.newPage()
   await open(page)
-  expect(await card(page).evaluate((e) => getComputedStyle(e).touchAction)).toBe('pan-y')
+  const touch = await context.newCDPSession(page)
+  const { x, y } = await middleOf(page)
+  const swipe = async (dx: number, dy: number) => {
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+    for (let i = 1; i <= 8; i++) {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }] })
+      await page.waitForTimeout(40)
+    }
+  }
+  const end = () => touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await swipe(70, 0)
+  await expect.poll(async () => (await middleOf(page)).x - x, { timeout: 15_000 }).toBeGreaterThan(20)
+  await end()
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+  await swipe(0, -200)
+  await end()
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(60)
+  await context.close()
 })

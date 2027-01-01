@@ -9,6 +9,9 @@ export function canvas2d(width: number, height: number): CanvasRenderingContext2
   return ctx
 }
 
+/** Lets the browser answer the visitor between two long pieces of work. */
+export const pause = () => new Promise<void>((done) => setTimeout(done))
+
 /** Waits for fonts and pictures, but never for long. */
 export const soon = (waiting: Promise<unknown>[], ms = 2500) =>
   Promise.race([Promise.allSettled(waiting), new Promise((done) => setTimeout(done, ms))])

@@ -31,7 +31,7 @@ export interface Scene<D> {
   dispose(): void
 }
 
-export type SceneEvent = { type: 'ready' | 'select' | 'done' | 'lost'; id?: string }
+export type SceneEvent = { type: 'select' | 'done' | 'lost'; id?: string }
 
 /** This device has no 3D at all. Trying again makes no sense. */
 export class NoGraphics extends Error {
@@ -41,5 +41,11 @@ export class NoGraphics extends Error {
 export type MakeScene<D> = (
   /** the scene makes its own canvases in here. The hero needs three */
   host: HTMLElement,
-  options: { data: D; calm: boolean; onEvent: (e: SceneEvent) => void },
+  options: {
+    data: D
+    calm: boolean
+    /** where the camera is at the start, 0 to 1 */
+    place: number
+    onEvent: (e: SceneEvent) => void
+  },
 ) => Promise<Scene<D>>

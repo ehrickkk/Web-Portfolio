@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { NoGraphics, type MakeScene, type Scene, type SceneEvent } from './scene'
 import { useSupport } from './support'
 
@@ -19,6 +19,9 @@ interface Use<D> {
   onEvent?: (e: SceneEvent) => void
 }
 
+/** What the visitor sees: nothing yet, the 3D, or the standing picture. */
+export type Shown = 'waiting' | '3d' | 'standing'
+
 /** phones have room for only a few graphics contexts, so a scene that is far away is removed there */
 const isSmall = () => window.matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820
 
@@ -31,14 +34,26 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
   const [near, setNear] = useState(false)
   const [losses, setLosses] = useState(0)
   const [resting, setResting] = useState(false)
+  const [shown, setShown] = useState<Shown>('waiting')
   const scene = useRef<Scene<D> | null>(null)
+  /** a standing picture that stays until the 3D is ready */
+  const kept = useRef<Scene<D> | null>(null)
   const visible = useRef(true)
+  const place = useRef(0)
   const latest = useRef({ data, with3D, standing, onEvent })
   useEffect(() => {
+    const changed = latest.current.data !== data
     latest.current = { data, with3D, standing, onEvent }
+    if (changed) scene.current?.update(data)
   })
 
   const use3D = gl && !resting && losses < TRIES
+
+  /** Where the camera is. A scene that is made later begins at this place. */
+  const progress = useCallback((p: number) => {
+    place.current = p
+    scene.current?.progress(p)
+  }, [])
 
   useEffect(() => {
     const element = section.current
@@ -62,16 +77,26 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
 
   useEffect(() => {
     const element = host.current
-    if (!known || !near || !element) return
+    const removeKept = () => {
+      if (kept.current && kept.current === scene.current) scene.current = null
+      kept.current?.dispose()
+      kept.current = null
+    }
+    if (!known || !near || !element) {
+      removeKept()
+      return
+    }
     let over = false
     let made: Scene<D> | null = null
     let again: ReturnType<typeof setTimeout> | undefined
     let size = ''
 
     /** the standing picture takes over, and the 3D gets one new try */
-    const fail = () => {
-      setLosses((n) => n + 1)
-      setResting(true)
+    const fail = (e?: unknown) => {
+      if (over) return
+      if (e) console.warn('The 3D failed, the standing picture takes its place.', e)
+      setLosses((n) => (e instanceof NoGraphics ? TRIES : n + 1))
+      if (!(e instanceof NoGraphics)) setResting(true)
     }
     const fit = () => {
       const { clientWidth: w, clientHeight: h } = element
@@ -79,22 +104,26 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
       const now = `${w} ${h} ${ratio}`
       if (!made || !w || !h || now === size) return
       size = now
-      made.resize(w, h, ratio)
+      try {
+        made.resize(w, h, ratio)
+      } catch (e) {
+        if (!use3D) throw e
+        fail(e)
+      }
     }
-    const later = () => {
+    const observer = new ResizeObserver(() => {
       clearTimeout(again)
       again = setTimeout(fit, 120)
-    }
-    const observer = new ResizeObserver(later)
+    })
 
     const start = async () => {
-      const first = latest.current
-      const make = await (use3D ? first.with3D() : first.standing())
+      const make = await (use3D ? latest.current.with3D() : latest.current.standing())
       if (over) return
       size = `${element.clientWidth} ${element.clientHeight} ${window.devicePixelRatio || 1}`
-      const scene_ = await make(element, {
+      const fresh = await make(element, {
         data: latest.current.data,
         calm,
+        place: place.current,
         onEvent(e) {
           if (over) return
           if (e.type === 'lost') fail()
@@ -102,30 +131,45 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
         },
       })
       if (over) {
-        scene_.dispose()
+        fresh.dispose()
         return
       }
-      made = scene.current = scene_
-      if (!use3D) size = '' // the standing picture is laid out by its first size
+      made = scene.current = fresh
       fit()
-      scene_.awake(visible.current)
+      fresh.progress(place.current)
+      fresh.awake(visible.current)
+      removeKept()
+      setShown(use3D ? '3d' : 'standing')
       observer.observe(element)
     }
     start().catch((e: unknown) => {
-      if (over) return
-      console.warn('The 3D could not start, the standing picture takes its place.', e)
-      if (!use3D) return
-      if (e instanceof NoGraphics) setLosses(TRIES)
-      else fail()
+      if (use3D) fail(e)
+      else console.warn('The standing picture failed too.', e)
     })
     return () => {
       over = true
       clearTimeout(again)
       observer.disconnect()
-      made?.dispose()
+      if (!made) return
+      if (!use3D) {
+        kept.current = made // still shown, and still told where the camera is
+        return
+      }
+      made.dispose()
       if (scene.current === made) scene.current = null
+      setShown('waiting')
     }
   }, [host, known, near, use3D, calm])
+
+  // When the section itself goes away, nothing stays. This must stand after the effect above.
+  useEffect(
+    () => () => {
+      kept.current?.dispose()
+      kept.current = scene.current = null
+      setShown('waiting')
+    },
+    [],
+  )
 
   useEffect(() => {
     if (!resting) return
@@ -133,5 +177,5 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
     return () => clearTimeout(timer)
   }, [resting])
 
-  return { scene, flat: known && !use3D, calm }
+  return { scene, shown: near ? shown : ('waiting' as const), progress }
 }

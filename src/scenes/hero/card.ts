@@ -3,7 +3,7 @@ import {
   MeshBasicMaterial, MeshStandardMaterial, Path, PCFSoftShadowMap, Shape, TubeGeometry, Vector3,
   type MeshPhysicalMaterial, type WebGLRenderTarget,
 } from 'three'
-import { soon } from '../shared/canvas'
+import { pause, soon } from '../shared/canvas'
 import { cloth } from '../shared/cloth'
 import { drawMark, MARK_HEIGHT, MARK_WIDTH } from '../shared/mark'
 import { clamp, mix } from '../shared/math'
@@ -108,27 +108,34 @@ export class Card {
     photo.src = portraitUrl
     await soon([photo.decode(), ...[500, 600].map((w) => document.fonts.load(`${w} 40px DM`))])
     const stage = new Stage(canvas, DISTANCE)
+    const lights: WebGLRenderTarget[] = []
     try {
-      return new Card(stage, photo, words, plan, pixelRatio, calm, tell)
+      const { renderer } = stage
+      lights.push(studio(renderer, { warm: [1, 0.998, 0.985], floor: [0.16, 0.16, 0.16], dark: 0.1, level: 1.05, sheen: true }))
+      await pause()
+      // A mirror needs something dark to reflect.
+      lights.push(studio(renderer, { floor: [0.42, 0.41, 0.38], dark: 0.19, level: 0.92 }))
+      await pause()
+      return new Card(stage, lights[0], lights[1], photo, words, plan, pixelRatio, calm, tell)
     } catch (e) {
+      for (const light of lights) light.dispose()
       stage.dispose()
       throw e
     }
   }
 
   private constructor(
-    stage: Stage, photo: HTMLImageElement, words: CardWords, plan: Plan, pixelRatio: number, calm: boolean,
-    tell: (side: Side) => void,
+    stage: Stage, room: WebGLRenderTarget, mirror: WebGLRenderTarget, photo: HTMLImageElement, words: CardWords,
+    plan: Plan, pixelRatio: number, calm: boolean, tell: (side: Side) => void,
   ) {
+    this.room = room
+    this.mirror = mirror
     this.photo = photo
     this.words = words
     this.calm = calm
     this.tell = tell
     this.stage = stage
     const { renderer, scene } = this.stage
-    this.room = studio(renderer, { warm: [1, 0.998, 0.985], floor: [0.16, 0.16, 0.16], dark: 0.1, level: 1.05, sheen: true })
-    // A mirror needs something dark to reflect.
-    this.mirror = studio(renderer, { floor: [0.42, 0.41, 0.38], dark: 0.19, level: 0.92 })
     scene.environment = this.room.texture
     scene.add(this.light, this.light.target)
     renderer.shadowMap.enabled = true
@@ -175,7 +182,7 @@ export class Card {
   resize(plan: Plan, pixelRatio: number) {
     this.rig.hang(this.measure(plan, pixelRatio))
     this.build()
-    this.rest(this.side)
+    this.rest(this.facing)
   }
 
   update(words: CardWords) {
@@ -184,8 +191,14 @@ export class Card {
     this.pose()
   }
 
-  get side(): Side {
+  /** the side that is in front now */
+  private get side(): Side {
     return this.rig.side ? 'portrait' : 'el'
+  }
+
+  /** the side the page was told about. While the card falls, this is already the side it will rest on */
+  get facing(): Side {
+    return this.told ?? this.side
   }
 
   // ---------------------------------------------------------------- what is printed on the metal

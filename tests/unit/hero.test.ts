@@ -24,6 +24,14 @@ describe('the plan of the hero', () => {
       expect(p.outer[1]).toBeLessThanOrEqual(w)
     }
   })
+  it('has no negative sizes in a tiny window with very large text', () => {
+    for (const [w, h, foot] of [[320, 480, 320], [320, 380, 240], [300, 334, 500]]) {
+      const p = planHero(w, h, 90, foot)
+      expect(p.card.w).toBeGreaterThan(0)
+      expect(p.cap).toBeGreaterThan(0)
+      expect(p.card.hidden).toBe(true)
+    }
+  })
   it('keeps the name in the middle before the card falls', () => {
     const p = planHero(1440, 900, 76, 60)
     const left = p.together[0] - p.words[0].width

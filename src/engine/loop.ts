@@ -2,7 +2,9 @@
  * The only drawing loop of the site. Every scene asks for pictures here, and it sleeps when nothing moves,
  * so a page that stands still costs no battery.
  */
-type Draw = (seconds: number, now: number) => boolean
+
+/** took: real milliseconds since the last picture, or 0 for the first one after a sleep */
+type Draw = (seconds: number, took: number) => boolean
 
 export interface Loop {
   /** something changed: draw again until everything stands still */
@@ -35,9 +37,10 @@ function tick(now: number) {
   let drawn = false
   for (const task of tasks) {
     if (!task.running) continue
-    const seconds = task.last ? Math.min(0.034, (now - task.last) / 1000) : 1 / 60
+    const took = task.last ? now - task.last : 0
+    const seconds = took ? Math.min(0.034, took / 1000) : 1 / 60
     task.last = now
-    task.idle = task.draw(seconds, now) ? 0 : task.idle + 1
+    task.idle = task.draw(seconds, took) ? 0 : task.idle + 1
     drawn = true
     if (task.idle > AFTER) task.running = false
   }
@@ -63,7 +66,11 @@ function wake(task: Task) {
 }
 
 const onVisible = () => {
-  if (!document.hidden) for (const task of tasks) wake(task)
+  if (document.hidden) return
+  for (const task of tasks) {
+    task.last = 0
+    wake(task)
+  }
 }
 
 export function drawLoop(draw: Draw): Loop {

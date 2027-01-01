@@ -20,8 +20,12 @@ export interface Plan {
   /** inner ends of the two words: when the card hangs between them, and when they stand together */
   apart: [number, number]
   together: [number, number]
-  card: { w: number; cx: number; cy: number; strap: number }
+  /** hidden: a small window with very large text has no room for the card */
+  card: { w: number; cx: number; cy: number; strap: number; hidden: boolean }
 }
+
+/** A card smaller than this says nothing any more. */
+const SMALLEST_CARD = 48
 
 /** bar: lower edge of the menu. foot: height of the two lines at the bottom. */
 export function planHero(width: number, height: number, bar: number, foot: number): Plan {
@@ -34,7 +38,8 @@ export function planHero(width: number, height: number, bar: number, foot: numbe
     // Phones: the complete name at the top, left and right of the strap, and the card below it.
     const margin = W * 0.05
     const clear = clamp(W * 0.03, 10, 24)
-    const w = Math.min(W * 0.63, (H - bar - f - W * 0.36) / 1.72, 600)
+    const widest = Math.min(W * 0.63, (H - bar - f - W * 0.36) / 1.72, 600)
+    const w = Math.max(SMALLEST_CARD, widest)
     const strap = clamp(w * 0.155, 26, 58)
     const room = W - 2 * margin - strap - 2 * clear
     const cap = room / (eric + lor)
@@ -45,7 +50,13 @@ export function planHero(width: number, height: number, bar: number, foot: numbe
     return finish({
       width, height, upright: true, cap, top, clear,
       outer: [margin, W - margin],
-      card: { w, strap, cx: margin + eric * cap + clear + strap / 2, cy: low < high ? low : high + (low - high) * 0.45 },
+      card: {
+        w,
+        strap,
+        cx: margin + eric * cap + clear + strap / 2,
+        cy: low < high ? low : high + (low - high) * 0.45,
+        hidden: widest < SMALLEST_CARD,
+      },
     })
   }
 
@@ -61,7 +72,7 @@ export function planHero(width: number, height: number, bar: number, foot: numbe
   return finish({
     width, height, upright: false, cap, top: middle - cap / 2, clear,
     outer: [left, right],
-    card: { w, strap: 0, cx: (left + e + right - l) / 2, cy: middle + w * 0.02 },
+    card: { w, strap: 0, cx: (left + e + right - l) / 2, cy: middle + w * 0.02, hidden: false },
   })
 }
 

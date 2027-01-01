@@ -164,6 +164,10 @@
   .foot > div {
     flex: 1 0 100%;
   }
+  /* large text on a small phone */
+  .how {
+    white-space: normal;
+  }
   .say {
     font-size: clamp(1.15rem, 5.2cqw, 1.9rem);
   }

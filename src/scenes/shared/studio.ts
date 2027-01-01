@@ -19,9 +19,14 @@ export interface StudioLight {
  * black, and then the metal looks dark and dirty. One point is enough to know. The scene then gets one new try.
  */
 function isComplete(renderer: WebGLRenderer, target: WebGLRenderTarget): boolean {
+  const gl = renderer.getContext()
   const point = new Uint16Array(4)
+  while (gl.getError()) {
+    // forget older errors
+  }
   renderer.readRenderTargetPixels(target, SOFT.x, SOFT.y, 1, 1, point)
-  return point[0] + point[1] + point[2] > 0
+  // A device that does not allow this reading is not a device with wrong light.
+  return gl.getError() !== gl.NO_ERROR || point[0] + point[1] + point[2] > 0
 }
 /** a point in the first soft level of the light, in a picture of 768 × 1024 */
 const SOFT = { x: 40, y: 600 }

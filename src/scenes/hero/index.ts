@@ -1,5 +1,6 @@
 import { drawLoop } from '../../engine/loop'
 import type { MakeScene, Scene, ScenePointer } from '../../engine/scene'
+import { pause } from '../shared/canvas'
 import { clamp } from '../shared/math'
 import { Camera } from './camera'
 import { Card, type Side } from './card'
@@ -19,14 +20,11 @@ const TAP = 8
 /** what the arrow keys do to the card */
 const PUSH = { side: 5200, up: 6500, down: 3000 }
 
-/** Numbers for the tests and the speed display. */
-export interface HeroProbe {
-  drawn(): { suit: number; pins: number }
-  moving(): boolean
-}
+/** With reduced motion nothing moves with the camera. The hero only fades, and is gone at this place. */
+const FADED = 0.66
 
 class Hero implements Scene<HeroData> {
-  private readonly loop = drawLoop((seconds, now) => this.frame(seconds, now))
+  private readonly loop = drawLoop((seconds, took) => this.frame(seconds, took))
   private readonly camera: Camera
   private readonly calm: boolean
   private plan: Plan
@@ -47,10 +45,11 @@ class Hero implements Scene<HeroData> {
   private press: { x: number; y: number; point: [number, number]; far: number } | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   private waiting = false
+  private readonly hideCard: (hidden: boolean) => void
 
   constructor(
     made: ReturnType<typeof layersWith3D>, parts: { suit: Suit; pins: Pins; card: Card; words: Words }, plan: Plan,
-    data: HeroData, calm: boolean,
+    data: HeroData, calm: boolean, place: number, hideCard: (hidden: boolean) => void,
   ) {
     this.made = made
     this.suit = parts.suit
@@ -61,7 +60,15 @@ class Hero implements Scene<HeroData> {
     this.room = data.room
     this.calm = calm
     this.camera = new Camera(made.layers, calm)
-    setUpright(made.layers, plan.upright)
+    this.hideCard = hideCard
+    this.fitPlan(plan)
+    this.progress(place)
+  }
+
+  private fitPlan(plan: Plan) {
+    this.plan = plan
+    setUpright(this.made.layers, plan.upright)
+    this.hideCard(plan.card.hidden)
   }
 
   /** The name rises, then the card falls between the two words. Or everything stands in its place at once. */
@@ -95,15 +102,14 @@ class Hero implements Scene<HeroData> {
 
   resize(width: number, height: number, pixelRatio: number) {
     const { bar, foot } = this.room()
-    this.plan = planHero(width, height, bar, foot)
-    setUpright(this.made.layers, this.plan.upright)
+    this.fitPlan(planHero(width, height, bar, foot))
     clearTimeout(this.timer)
     this.waiting = false
     this.card.resize(this.plan, pixelRatio)
     this.suit.size(width, height, pixelRatio)
     this.words.size(this.plan)
     this.pins.size(this.plan, pixelRatio)
-    this.standStill(this.card.side)
+    this.standStill(this.card.facing)
     this.progress(this.camera.place)
   }
 
@@ -111,7 +117,7 @@ class Hero implements Scene<HeroData> {
     const { card, pins } = this
     pins.camera = this.camera.move(place, this.plan, this.words.left)
     // Nobody sees the card any more: do not draw it.
-    const visible = place < 0.43
+    const visible = place < (this.calm ? FADED : 0.43) && !this.plan.card.hidden
     if (card.stage.scene.visible !== visible) {
       card.stage.scene.visible = visible
       if (visible) this.loop.poke()
@@ -127,7 +133,7 @@ class Hero implements Scene<HeroData> {
   }
 
   select(id: string | null) {
-    if (id === null || id === this.card.side) return
+    if (id === null || id === this.card.facing) return
     this.card.turn(1)
     this.loop.poke()
   }
@@ -142,10 +148,12 @@ class Hero implements Scene<HeroData> {
       this.pointerAt = null
     } else {
       this.pointerAt = e.touch ? null : { x: e.x, y: e.y }
-      card.lookAt(e.x / plan.width, e.y / plan.height)
       if (e.kind === 'press') this.press = { x: e.x, y: e.y, point: card.pointOn(e.x, e.y), far: 0 }
-      else if (e.kind === 'move') this.drag(e)
-      else this.letGo(e)
+      else if (e.kind === 'move') {
+        // Only here: a finger that the browser takes for scrolling ends at 0, 0.
+        card.lookAt(e.x / plan.width, e.y / plan.height)
+        this.drag(e)
+      } else this.letGo(e)
       if (e.kind === 'move' && !this.press && place >= 0.2) return
     }
     this.loop.poke()
@@ -164,12 +172,15 @@ class Hero implements Scene<HeroData> {
     const p = this.press
     this.press = null
     if (!p) return
-    if (this.card.rig.held) this.card.rig.release()
-    else if (e.kind === 'release' && p.far < TAP) this.card.turn(e.x < this.card.outline().middle[0] ? -1 : 1)
+    if (this.card.rig.held) {
+      this.card.rig.release()
+      // With reduced motion it does not swing back, it hangs still at once.
+      if (this.calm) this.card.rest(this.card.facing)
+    } else if (e.kind === 'release' && p.far < TAP) this.card.turn(e.x < this.card.outline().middle[0] ? -1 : 1)
   }
 
   anchors() {
-    return { ...this.card.outline() }
+    return this.plan.card.hidden ? {} : { ...this.card.outline() }
   }
 
   awake(on: boolean) {
@@ -177,14 +188,12 @@ class Hero implements Scene<HeroData> {
   }
 
   /** One picture of everything. Says whether something still moves. */
-  private frame(seconds: number, now: number): boolean {
+  private frame(seconds: number, took: number): boolean {
     const { card, suit, pins, words, plan, calm } = this
     const { place } = this.camera
     const { rig, size } = card
-    if (this.age > 1.4) {
-      suit.pace(now)
-      pins.pace(now)
-    }
+    const started = this.age > 1.4 // not while everything is still loading
+    if (started) pins.pace(took)
     this.age += seconds
     const cardBusy = card.step(seconds)
     const wordsBusy = words.step(seconds, card.span, this.age)
@@ -204,7 +213,11 @@ class Hero implements Scene<HeroData> {
       { ...lamp, card: size, nowX: size.cx + swing * 0.05, strapWidth: size.strap, clip: [clip[0], clip[1]] },
       calm,
     )
-    if (place < 0.1) suit.draw(wordsBusy || moving || this.moved)
+    const suitMoves = suitBusy || wordsBusy || moving
+    if (place < (calm ? FADED : 0.1)) {
+      if (started) suit.pace(took, suitMoves)
+      suit.draw(wordsBusy || moving || this.moved)
+    }
 
     let pinsBusy = false
     if (place < 0.999)
@@ -240,14 +253,6 @@ class Hero implements Scene<HeroData> {
     if (this.age > 1.3) this.pins.ripple(centre[0], centre[1], strength)
   }
 
-  /** for the tests */
-  get probe(): HeroProbe {
-    return {
-      drawn: () => ({ suit: this.suit.drawn, pins: this.pins.drawn }),
-      moving: () => this.alive || this.waiting,
-    }
-  }
-
   dispose() {
     clearTimeout(this.timer)
     this.loop.stop()
@@ -258,7 +263,7 @@ class Hero implements Scene<HeroData> {
   }
 }
 
-export const makeHero: MakeScene<HeroData> = async (host, { data, calm, onEvent }) => {
+export const makeHero: MakeScene<HeroData> = async (host, { data, calm, place, onEvent }) => {
   const made = layersWith3D(host)
   const { clientWidth, clientHeight } = host
   const ratio = window.devicePixelRatio || 1
@@ -269,9 +274,12 @@ export const makeHero: MakeScene<HeroData> = async (host, { data, calm, onEvent 
     const suit = new Suit(made.suit)
     open.push(suit)
     suit.size(clientWidth, clientHeight, ratio)
-    const tell = (side: Side) => onEvent({ type: 'select', id: side })
+    await pause()
+    let hidden = plan.card.hidden
+    const tell = (side: Side) => onEvent({ type: 'select', id: hidden ? 'none' : side })
     const card = await Card.make(made.card, data, plan, ratio, calm, tell)
     open.push(card)
+    await pause()
     const words = new Words(made.layers.words, plan, calm)
     const pins = new Pins(made.pins, plan, ratio, calm)
     open.push(pins)
@@ -284,10 +292,13 @@ export const makeHero: MakeScene<HeroData> = async (host, { data, calm, onEvent 
         lost = true
         onEvent({ type: 'lost' })
       })
-    const hero = new Hero(made, { suit, pins, card, words }, plan, data, calm)
+    const hideCard = (hide: boolean) => {
+      hidden = hide
+      tell(card.facing)
+    }
+    const hero = new Hero(made, { suit, pins, card, words }, plan, data, calm, place, hideCard)
     hero.play()
     made.layers.show()
-    onEvent({ type: 'ready' })
     return hero
   } catch (e) {
     for (const part of open) part.dispose()

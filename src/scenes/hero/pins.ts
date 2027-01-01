@@ -37,8 +37,6 @@ interface Bits {
 export class Pins {
   readonly canvas: HTMLCanvasElement
   camera: PinsCamera = { eric: [0, 0, 1], lor: [0, 0, 1], gone: 0, paper: 0, dark: 0 }
-  /** pictures drawn so far, for the tests */
-  drawn = 0
   private readonly calm: boolean
   private readonly gl: WebGL2RenderingContext
   private readonly pin: Program
@@ -77,7 +75,6 @@ export class Pins {
   private sharpest = 1
   private whileMoving = 0
   private times: number[] = []
-  private last = 0
 
   constructor(canvas: HTMLCanvasElement, plan: Plan, pixelRatio: number, calm: boolean) {
     this.canvas = canvas
@@ -124,6 +121,7 @@ export class Pins {
     this.times = []
     this.delay = null
     this.offsets = ''
+    this.eye = null // look at the new window from the right place
     this.awake = true
     this.whileMoving = 0
     this.sharpest = Math.min(upright ? 2.5 : 2, Math.max(pixelRatio, 1.5), Math.sqrt(7e6 / (W * H)))
@@ -353,13 +351,10 @@ export class Pins {
     return most
   }
 
-  /** A slow computer gets fewer pixels while something moves. At rest it is always sharp. */
-  pace(now: number) {
-    const d = now - (this.last || now)
-    this.last = now
-    // Only while pins move. Otherwise they could stay unsharp after the last movement.
-    if (!this.awake || d <= 0 || d > 120 || this.sharpness <= 1) return
-    this.times.push(d)
+  /** A slow computer gets fewer pixels while pins move. At rest they are always sharp. took: see the suit. */
+  pace(took: number) {
+    if (!this.awake || !took || took > 1500 || this.sharpness <= 1) return
+    this.times.push(took)
     if (this.times.length < 24) return
     const middle = [...this.times].sort((a, b) => a - b)[12]
     this.times = []
@@ -477,7 +472,6 @@ export class Pins {
     gl.uniform3f(u.L, ...this.lamp, H * 0.5)
     gl.uniform1f(u.paper, at.dark)
     gl.drawElementsInstanced(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0, this.up)
-    this.drawn++
   }
 
   dispose() {

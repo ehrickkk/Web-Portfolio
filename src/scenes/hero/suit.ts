@@ -28,8 +28,6 @@ const KEPT_SCALE = 0.6
 export class Suit {
   readonly canvas: HTMLCanvasElement
   readonly lamp = { x: 0, y: 0, vx: 0, vy: 0 }
-  /** pictures drawn so far, for the tests */
-  drawn = 0
   private readonly gl: WebGL2RenderingContext
   private readonly folds: Program
   private readonly light: Program
@@ -43,9 +41,11 @@ export class Suit {
   private keptFor = ''
   private need = true
   private wanted: SuitLight | null = null
-  /** pixels for each CSS pixel, and how fast the last pictures came */
+  /** pixels for each CSS pixel: now, at best, and while something moves */
   private sharpness = 1
-  private speed = { average: 0, count: 0, last: 0, before: 0, beforeSharpness: 1, done: false }
+  private sharpest = 1
+  private whileMoving = 1
+  private speed = { average: 0, count: 0, before: 0, beforeSharpness: 1, done: false }
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -64,8 +64,10 @@ export class Suit {
     this.width = width
     this.height = height
     this.keptFor = ''
-    this.speed = { average: 0, count: 0, last: 0, before: 0, beforeSharpness: 1, done: false }
-    this.sharpen(Math.min(pixelRatio, width * height > 2.2e6 ? 1 : 1.5))
+    this.speed = { average: 0, count: 0, before: 0, beforeSharpness: 1, done: false }
+    this.sharpest = this.whileMoving = Math.min(pixelRatio, width * height > 2.2e6 ? 1 : 1.5)
+    this.sharpness = 0
+    this.sharpen(this.sharpest)
     if (!this.lamp.x) {
       this.lamp.x = width * 0.3
       this.lamp.y = height * 0.16
@@ -73,6 +75,7 @@ export class Suit {
   }
 
   private sharpen(k: number) {
+    if (k === this.sharpness) return
     this.sharpness = k
     this.canvas.width = Math.round(this.width * k)
     this.canvas.height = Math.round(this.height * k)
@@ -80,25 +83,29 @@ export class Suit {
   }
 
   /**
-   * A slow computer gets fewer pixels, never a stuttering card. The real time between two pictures counts.
-   * If fewer pixels do not help, the sharp picture comes back.
+   * A slow computer gets fewer pixels while something moves, never a stuttering card. At rest it is always sharp.
+   * If fewer pixels do not help, the sharp picture comes back. took: real milliseconds since the last picture.
    */
-  pace(now: number) {
+  pace(took: number, moving: boolean) {
     const q = this.speed
-    const d = now - (q.last || now)
-    q.last = now
-    if (!d || d > 1500 || q.done) return
-    q.average = q.count ? q.average * 0.8 + d * 0.2 : d
-    if (++q.count < 9 || q.average < 25) return
+    if (moving && took && took < 1500 && !q.done) {
+      q.average = q.count ? q.average * 0.8 + took * 0.2 : took
+      if (++q.count >= 9 && q.average >= 25) this.slower()
+    }
+    this.sharpen(moving ? this.whileMoving : this.sharpest)
+  }
+
+  private slower() {
+    const q = this.speed
     q.count = 0
     if (q.before && q.average > q.before * 0.85) {
       q.done = true
-      this.sharpen(q.beforeSharpness)
-    } else if (this.sharpness <= 0.5) q.done = true
+      this.whileMoving = q.beforeSharpness
+    } else if (this.whileMoving <= 0.5) q.done = true
     else {
       q.before = q.average
-      q.beforeSharpness = this.sharpness
-      this.sharpen(Math.max(0.5, this.sharpness * (q.average > 60 ? 0.5 : 0.7)))
+      q.beforeSharpness = this.whileMoving
+      this.whileMoving = Math.max(0.5, this.whileMoving * (q.average > 60 ? 0.5 : 0.7))
     }
   }
 
@@ -160,7 +167,6 @@ export class Suit {
     gl.uniform1f(at.port, W / H < 0.9 ? 1 : 0)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
     this.need = false
-    this.drawn++
   }
 
   /** Cloth never changes, so it is calculated once for each window size. The live part then only adds light. */

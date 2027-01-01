@@ -60,7 +60,7 @@ export class Camera {
     this.calm = calm
   }
 
-  /** About has been seen: coming back, his arms are crossed. The photo for it is loaded only now. */
+  /** About has been seen: coming back, his arms are crossed. The photo for it is loaded only now. Used from step 3 on. */
   set folded(seen: boolean) {
     this.seen = seen
     const { last } = this.layers
