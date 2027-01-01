@@ -1,21 +1,22 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { ScrollManager } from "./components/ScrollManager";
-import { ThemeProvider } from "./context/ThemeContext";
-import { HomePage } from "./pages/HomePage";
-import { ProjectsPage } from "./pages/ProjectsPage";
+import { Route, Routes } from 'react-router-dom'
+import { ScrollPlace } from './engine/ScrollPlace'
+import { AllProjects } from './pages/AllProjects'
+import { Home } from './pages/Home'
+import { NotFound } from './pages/NotFound'
+import { ProjectPage } from './pages/ProjectPage'
+import { Title } from './ui/Title'
 
-function App() {
+export function App() {
   return (
-    <ThemeProvider>
-      <BrowserRouter>
-        <ScrollManager />
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/projects" element={<ProjectsPage />} />
-        </Routes>
-      </BrowserRouter>
-    </ThemeProvider>
-  );
+    <>
+      <Title />
+      <ScrollPlace />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/projects" element={<AllProjects />} />
+        <Route path="/projects/:id" element={<ProjectPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </>
+  )
 }
-
-export default App;

@@ -1,0 +1,29 @@
+@import 'tailwindcss/theme' layer(theme);
+@import 'tailwindcss/utilities' layer(utilities) source(none);
+@source '../pages';
+@source '../sections';
+@source '../ui';
+
+@theme {
+  --color-*: initial;
+  --font-*: initial;
+  --color-ink: #101110;
+  --color-paper: #f5f3eb;
+  --color-quiet: #b7b7af;
+  --font-sans: DM, Helvetica, Arial, sans-serif;
+  --font-display: Boldonse, DM, Helvetica, Arial, sans-serif;
+}
+
+/* DM Sans and Boldonse, SIL Open Font License 1.1, see public/fonts/LICENCES.txt */
+@font-face {
+  font-family: DM;
+  src: url('/fonts/dm.woff2') format('woff2');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: Boldonse;
+  src: url('/fonts/boldonse.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
