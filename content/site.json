@@ -1,0 +1,125 @@
+{
+  "url": "https://ericlor.vercel.app",
+  "name": "Eric Lor",
+  "role": "Product Builder",
+  "title": "Eric Lor | Software that fits",
+  "description": "Web and mobile apps, shaped around the people who use them.",
+  "resume": "/Ericlor_CV.pdf",
+  "email": "eric.develos.lor@gmail.com",
+  "openTo": "Open to full-time roles and freelance projects",
+  "reply": "I usually reply within 24 hours.",
+  "links": [
+    {
+      "name": "LinkedIn",
+      "url": "https://www.linkedin.com/in/ericdlor101/"
+    },
+    {
+      "name": "GitHub",
+      "url": "https://github.com/ehrickkk"
+    },
+    {
+      "name": "Résumé",
+      "url": "/Ericlor_CV.pdf"
+    },
+    {
+      "name": "Facebook",
+      "url": "https://www.facebook.com/EricDLor/"
+    }
+  ],
+  "menu": [
+    {
+      "name": "Projects",
+      "to": "/#projects"
+    },
+    {
+      "name": "Résumé",
+      "to": "/Ericlor_CV.pdf"
+    },
+    {
+      "name": "Contact",
+      "to": "/#contact"
+    }
+  ],
+  "card": {
+    "elSide": [
+      "Eric Lor",
+      "Product Builder"
+    ],
+    "portraitSide": [
+      "eric.develos.lor@gmail.com",
+      "linkedin.com/in/ericdlor101"
+    ],
+    "label": "ID card. Press Enter to turn it over, or use the arrow keys to swing it."
+  },
+  "hero": {
+    "line": "Software should fit like a good suit.",
+    "small": "Web and mobile apps, shaped around the people who use them.",
+    "drag": "Drag or",
+    "turn": "turn the card",
+    "turnBack": "turn it back"
+  },
+  "about": {
+    "heading": "A good fit starts with listening.",
+    "intro": "I'm Eric. I start by asking how you work, and what slows you down.",
+    "study": [
+      "Computer Science, University of Makati",
+      "Class of 2027"
+    ],
+    "studyShort": "Computer Science, University of Makati, class of 2027",
+    "steps": [
+      {
+        "word": "PLAN",
+        "text": "I map how everything works together before I start.",
+        "short": "I map how it works together."
+      },
+      {
+        "word": "DESIGN",
+        "text": "You get a draft that you can explore.",
+        "short": "You get a draft to explore."
+      },
+      {
+        "word": "BUILD",
+        "text": "Web and mobile apps, from the screen to the database.",
+        "short": "From screen to database."
+      },
+      {
+        "word": "TEST",
+        "text": "I try to break it before anyone else can.",
+        "short": "I try to break it first."
+      }
+    ]
+  },
+  "experience": {
+    "heading": "Track record",
+    "sides": [
+      "Side A: Roles",
+      "Side B: Recognition"
+    ]
+  },
+  "skills": {
+    "heading": "Tech stack",
+    "hint": "Press a key to see where I used it.",
+    "index": "Skill index"
+  },
+  "contact": {
+    "heading": "Tell me what you need."
+  },
+  "projects": {
+    "heading": "Projects",
+    "all": "All projects",
+    "viewAll": "View all projects",
+    "open": "Open project",
+    "contribution": "My contribution",
+    "stack": "Project stack",
+    "background": "Background",
+    "live": "See it live",
+    "code": "GitHub"
+  },
+  "notFound": {
+    "heading": "This page doesn’t fit.",
+    "text": "The address may be wrong, or the page has moved.",
+    "start": "Go to the start page"
+  },
+  "start": "Eric Lor, start",
+  "menuLabel": "Menu"
+}

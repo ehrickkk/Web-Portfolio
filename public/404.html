@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Page not found | Eric Lor</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#101110">
+<link rel="icon" href="/favicon.ico" sizes="32x32"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" as="font" type="font/woff2" href="/fonts/dm.woff2" crossorigin>
+<style>
+@font-face{font-family:DM;src:url(/fonts/dm.woff2) format('woff2');font-weight:100 1000;font-display:swap}
+:root{color-scheme:only light;--ink:#101110;--paper:#F5F3EB;--m:58px;--w:min(90vw,900px,104svh);--b:61svh}
+*{box-sizing:border-box;margin:0}html{background:var(--ink);-webkit-text-size-adjust:100%}
+body{position:relative;min-height:max(100svh,520px);overflow-x:clip;font:500 17px/1.45 DM,Helvetica,Arial,sans-serif;color:var(--paper);background:var(--ink) url(/404-suit.webp) 50% 0/cover no-repeat}
+a{color:inherit}:focus-visible{outline:2px solid currentColor;outline-offset:5px;border-radius:3px}
+header{position:relative;z-index:1;display:flex;justify-content:space-between;align-items:center;padding:34px var(--m) 0}header a{text-decoration:none;padding:10px 0}header svg{display:block;width:58px}nav{display:flex;gap:42px}header a:hover{text-decoration:underline;text-underline-offset:5px}
+/* the picture hangs from the top edge: two fours in steel pins, and an empty ID card as the zero */
+#pic{position:absolute;left:0;right:0;top:0;height:max(var(--b),317px);overflow:hidden;pointer-events:none}#pic img{position:absolute;left:50%;bottom:-3.2%;width:var(--w);height:auto;transform:translateX(-50%)}
+.t{position:absolute;left:22px;right:22px;top:max(var(--b),317px);padding-top:min(4.4svh,40px);text-align:center;text-shadow:0 1px 10px #101110}
+h1{font-weight:600;font-size:clamp(27px,min(3.3vw,6svh),50px);line-height:1.1;letter-spacing:-.035em;text-wrap:balance}p{margin-top:10px;color:#dedbd1;text-wrap:balance}
+ul{list-style:none;padding:0 0 28px;margin-top:min(3svh,24px);display:flex;flex-wrap:wrap;justify-content:center;gap:10px 28px}ul a{display:inline-flex;align-items:center;min-height:44px;text-underline-offset:5px;text-decoration-thickness:1.5px}ul .go{padding:0 22px;border-radius:99px;background:var(--paper);color:var(--ink);font-weight:600;text-decoration:none;text-shadow:none}ul .go:hover{background:#fff}ul .go:focus-visible{outline-color:var(--paper)}
+@media(max-width:820px){:root{--m:22px;--b:56svh}header{padding-top:14px}header svg{width:48px}nav{gap:18px;font-size:15px}nav a:first-child{display:none}body{font-size:16px;background-image:linear-gradient(#101110c7,#10111066 60%),url(/404-suit.webp);background-size:cover,cover;background-position:0 0,50% 0}}
+@media(min-width:821px) and (max-height:559px){header{padding-top:10px}}
+/* a phone held sideways */
+@media(max-height:480px) and (min-width:561px){:root{--b:50svh;--w:min(78svh,340px)}body{min-height:max(100svh,340px)}#pic{height:max(var(--b),150px)}.t{top:max(var(--b),150px);padding-top:14px}h1{font-size:24px}p{margin-top:4px}ul{margin-top:8px;padding-bottom:12px}}
+</style>
+</head>
+<body>
+<header><a href="/" aria-label="Eric Lor, start"><svg viewBox="0 4 63 34" aria-hidden="true"><path fill="currentColor" d="M0 4h33l-4 8H0zm0 13h26l-4 8H0zm0 13h19l-4 8H0zM38 4h10L35 30h28l-4 8H21z"/></svg></a><nav aria-label="Menu"><a href="/#projects">Projects</a><a href="/Ericlor_CV.pdf">Résumé</a><a href="/#contact">Contact</a></nav></header>
+<main>
+<div id="pic"><img src="/404.webp" srcset="/404-small.webp 800w, /404.webp 1410w" sizes="min(90vw, 900px)" width="1410" height="2160" alt="404"></div>
+<div class="t">
+<h1>This page doesn’t fit.</h1>
+<p>The address may be wrong, or the page has moved.</p>
+<ul><li><a class="go" href="/">Go to the start page</a></li><li><a href="/projects">See all projects</a></li></ul>
+</div>
+</main>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# Looks once a week for packages with known weaknesses and for new versions.
+# GitHub reads this file only on the default branch, so it starts to work after the launch.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+    groups:
+      small-updates:
+        update-types: [minor, patch]
+    ignore:
+      # A newer three.js can change light and metal. It is updated on its own and compared with the approved pictures.
+      - dependency-name: three
+      - dependency-name: '@types/three'
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly

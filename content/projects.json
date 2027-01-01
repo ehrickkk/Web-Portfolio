@@ -1,0 +1,269 @@
+[
+  {
+    "id": "rex",
+    "title": "Rex Foundation",
+    "kind": "Web app",
+    "meta": "Full-stack developer, 2026 to now",
+    "line": "A website and admin area for a foundation.",
+    "text": [
+      "Rex Foundation is the non-profit arm of Rex Book Store. It brings books, trained teachers and safe places to learn to children who need them.",
+      "I am building its web app. Visitors get to know the foundation, read the news and choose how to help. Behind it is an admin area that supports the daily work of the foundation."
+    ],
+    "contribution": [
+      "I am the full-stack developer, and I take care of the whole process. I did the requirements analysis, and designed the pages and the admin screens.",
+      "I built the web app with Next.js, TypeScript and Tailwind CSS, and connected it to Supabase for the database and the sign-in. I also tested and debugged the app, and wrote the technical documentation."
+    ],
+    "stack": [
+      "Next.js",
+      "TypeScript",
+      "Tailwind CSS",
+      "Supabase"
+    ],
+    "links": {},
+    "color": "#8f1414",
+    "pictures": [],
+    "steps": [
+      {
+        "word": "PLAN",
+        "text": "Turned the foundation’s needs into requirements."
+      },
+      {
+        "word": "DESIGN",
+        "text": "Designed the pages and the admin screens."
+      },
+      {
+        "word": "BUILD",
+        "text": "Next.js front end, with a Supabase database and sign-in."
+      },
+      {
+        "word": "TEST",
+        "text": "Tested, debugged and documented it."
+      }
+    ],
+    "scroll": {
+      "place": 1,
+      "length": 1.9
+    }
+  },
+  {
+    "id": "animo",
+    "title": "Animo",
+    "kind": "Mobile app",
+    "meta": "Thesis project, due 2027",
+    "line": "A marketplace app for rice farmers and buyers.",
+    "text": [
+      "Animo is our thesis project. For rice farmers and buyers, it brings the trading of palay (unhusked rice), weather advice and dynamic pricing together in one app, in Filipino. Trade records are cryptographically secured. The project is still in progress and should be finished in 2027."
+    ],
+    "contribution": [
+      "I designed the prototypes in Figma, with a focus on usability, accessibility and a consistent design in the whole app.",
+      "Then I developed most of the farmer and buyer screens in React Native and Expo, and I ran functional and usability tests on the app."
+    ],
+    "stack": [
+      "React Native",
+      "Expo",
+      "Figma"
+    ],
+    "links": {
+      "live": "https://animo-ph.vercel.app/"
+    },
+    "color": "#1c6e1c",
+    "pictures": [],
+    "steps": [
+      {
+        "word": "DESIGN",
+        "text": "Designed the prototypes in Figma."
+      },
+      {
+        "word": "BUILD",
+        "text": "Most of the farmer and buyer screens, in React Native."
+      },
+      {
+        "word": "TEST",
+        "text": "Ran functional and usability tests."
+      }
+    ],
+    "scroll": {
+      "place": 2,
+      "length": 1.6,
+      "land": [
+        0.7435,
+        0.181,
+        0.1762
+      ]
+    }
+  },
+  {
+    "id": "seated",
+    "title": "Seated",
+    "kind": "Web and mobile app",
+    "meta": "Team project, 2025 to 2026",
+    "line": "Book your seat in a campus theatre.",
+    "text": [
+      "The University of Makati holds large events, but there was no formal way to reserve a seat. To get one, you had to show up hours early. Organizers could not predict the size of the crowd, and they could not guarantee accessible places for VIPs or persons with disabilities.",
+      "Seated lets people choose their seat, confirms the booking right away, and gives organizers one place to manage the event."
+    ],
+    "contribution": [
+      "I led the systems analysis. I turned the event rules of the university into requirements and data models, and wrote the technical documentation. I also designed the prototypes, with most of my time on the seating chart, which updates in real time.",
+      "I built the web and mobile screens in React and React Native, wrote the test cases, and ran functional, usability and stress tests."
+    ],
+    "stack": [
+      "React",
+      "React Native",
+      "Expo",
+      "TypeScript",
+      "Tailwind CSS",
+      "C#",
+      "ASP.NET",
+      "Docker"
+    ],
+    "links": {
+      "live": "https://seated-showcase.vercel.app/"
+    },
+    "color": "#931518",
+    "pictures": [],
+    "steps": [
+      {
+        "word": "PLAN",
+        "text": "Led the systems analysis."
+      },
+      {
+        "word": "DESIGN",
+        "text": "Designed the prototypes and the seating chart."
+      },
+      {
+        "word": "BUILD",
+        "text": "Web and mobile screens, in React and React Native."
+      },
+      {
+        "word": "TEST",
+        "text": "Ran functional, usability and stress tests."
+      }
+    ],
+    "scroll": {
+      "place": 3,
+      "length": 1.6
+    }
+  },
+  {
+    "id": "eventure",
+    "title": "Eventure",
+    "kind": "Web app",
+    "meta": "Team project, 2024 to 2025",
+    "line": "Campus event approvals, without the paper.",
+    "text": [
+      "Organizing an event at the University of Makati meant paperwork and separate messages between student leaders and the Center for Student Organization and Activities (CSOA). It was hard to see where a request stood. Approvals were slow, schedules clashed, and many students did not hear about the events.",
+      "Eventure puts the requests, the approvals and the event news in one place."
+    ],
+    "contribution": [
+      "I gathered requirements from student leaders and CSOA administrators, and turned the approval process into clear steps. Then I mapped the user journeys and designed the dashboard, so the progress of every request is easy to follow.",
+      "I built the responsive front end with Next.js and Tailwind CSS. At the end I wrote test cases and tested the full approval process, including the notifications and the user roles."
+    ],
+    "stack": [
+      "Next.js",
+      "Tailwind CSS",
+      "C#",
+      "ASP.NET",
+      "MySQL"
+    ],
+    "links": {
+      "code": "https://github.com/MeinardEdrei/Eventure"
+    },
+    "color": "linear-gradient(#24152c, #0c0c0c 31.5%)",
+    "pictures": [],
+    "steps": [
+      {
+        "word": "PLAN",
+        "text": "Asked student leaders and staff, then mapped the approval steps."
+      },
+      {
+        "word": "DESIGN",
+        "text": "Designed the dashboard."
+      },
+      {
+        "word": "BUILD",
+        "text": "Built the front end in Next.js."
+      },
+      {
+        "word": "TEST",
+        "text": "Tested the whole approval flow."
+      }
+    ]
+  },
+  {
+    "id": "kept",
+    "title": "Kept",
+    "kind": "Website",
+    "meta": "Personal project",
+    "line": "A photo diary. One photo, one note.",
+    "text": [
+      "I take hundreds of photos a month. Most of them end up buried in my camera roll or in a cloud backup, and I rarely look at them again. I wanted a simple way to come back to the moments I care about."
+    ],
+    "contribution": [
+      "I made Kept on my own, from the first idea to the finished site. Each moment gets one photo and one short note, without perfect pictures or heavy edits. I designed every screen, and left out extra features and clutter.",
+      "I also wrote the code, chose the photos and wrote the notes. Visitors can look through the photos by moment, by month or by year."
+    ],
+    "stack": [
+      "React",
+      "TypeScript",
+      "Tailwind CSS",
+      "Vite"
+    ],
+    "links": {
+      "live": "https://kept-moments.vercel.app/",
+      "code": "https://github.com/ehrickkk/Kept"
+    },
+    "color": "#262626",
+    "pictures": [],
+    "steps": [
+      {
+        "word": "PLAN",
+        "text": "My own idea, from start to finish."
+      },
+      {
+        "word": "DESIGN",
+        "text": "Designed every screen."
+      },
+      {
+        "word": "BUILD",
+        "text": "React, TypeScript and Tailwind CSS."
+      }
+    ]
+  },
+  {
+    "id": "usmo",
+    "title": "USMO",
+    "kind": "Website",
+    "meta": "Web administrator, 2025 to 2026",
+    "line": "Website of the UMak Student Multimedia Organization.",
+    "text": [
+      "Printed issues and separate social media posts made older stories hard to find. Readers needed one place for campus articles and video news."
+    ],
+    "contribution": [
+      "I designed and built the organization’s website. I did user research, designed the pages in Figma, and built them with Hostinger Website Builder, HTML, CSS and JavaScript.",
+      "As the web administrator, I also maintained the WordPress website. I managed the content and the layouts, and monitored the performance."
+    ],
+    "stack": [
+      "Figma",
+      "Hostinger Website Builder",
+      "HTML",
+      "CSS",
+      "JavaScript",
+      "WordPress"
+    ],
+    "links": {
+      "live": "https://connect.usmo.org.ph/"
+    },
+    "color": "#03202e",
+    "pictures": [],
+    "steps": [
+      {
+        "word": "DESIGN",
+        "text": "Designed the pages in Figma."
+      },
+      {
+        "word": "BUILD",
+        "text": "Built the website, and maintained the WordPress site."
+      }
+    ]
+  }
+]
