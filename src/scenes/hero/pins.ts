@@ -356,7 +356,8 @@ export class Pins {
   pace(now: number) {
     const d = now - (this.last || now)
     this.last = now
-    if (d <= 0 || d > 120 || this.sharpness <= 1) return
+    // Only while pins move. Otherwise they could stay unsharp after the last movement.
+    if (!this.awake || d <= 0 || d > 120 || this.sharpness <= 1) return
     this.times.push(d)
     if (this.times.length < 24) return
     const middle = [...this.times].sort((a, b) => a - b)[12]
