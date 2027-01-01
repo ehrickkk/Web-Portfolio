@@ -1,0 +1,149 @@
+{
+  "keys": [
+    {
+      "position": 1,
+      "name": "Next.js",
+      "short": "Next.js",
+      "symbol": "nextdotjs",
+      "project": "Rex Foundation",
+      "line": "I built responsive admin screens for the foundation’s web app."
+    },
+    {
+      "position": 2,
+      "name": "React",
+      "short": "React",
+      "symbol": "react",
+      "project": "Kept",
+      "line": "I built a photo diary around one image and one short entry at a time."
+    },
+    {
+      "position": 3,
+      "name": "TypeScript",
+      "short": "TypeScript",
+      "symbol": "typescript",
+      "project": "Rex Foundation",
+      "line": "I used TypeScript with Next.js to build the foundation’s admin interface."
+    },
+    {
+      "position": 4,
+      "name": "Tailwind CSS",
+      "short": "Tailwind CSS",
+      "symbol": "tailwindcss",
+      "project": "Rex Foundation",
+      "line": "I styled the admin screens for both desktop and mobile layouts."
+    },
+    {
+      "position": 5,
+      "name": "React Native",
+      "short": "React Native",
+      "symbol": "react",
+      "project": "Animo",
+      "line": "I built most of the mobile screens that farmers and buyers use to trade palay."
+    },
+    {
+      "position": 6,
+      "name": "Expo",
+      "short": "Expo",
+      "symbol": "expo",
+      "project": "Animo",
+      "line": "I used Expo with React Native to build the farmer and buyer interfaces."
+    },
+    {
+      "position": 7,
+      "name": "Supabase",
+      "short": "Supabase",
+      "symbol": "supabase",
+      "project": "Rex Foundation",
+      "line": "I connected the web app to Supabase for authentication and database access."
+    },
+    {
+      "position": 8,
+      "name": "Figma",
+      "short": "Figma",
+      "symbol": "figma",
+      "project": "Animo",
+      "line": "I prototyped the farmer and buyer flows before building the mobile screens."
+    },
+    {
+      "position": 9,
+      "name": "Vite",
+      "short": "Vite",
+      "symbol": "vite",
+      "project": "Kept",
+      "line": "I used Vite to build the React front end for my personal photo diary."
+    },
+    {
+      "position": 10,
+      "name": "WordPress",
+      "short": "WordPress",
+      "symbol": "wordpress",
+      "project": "USMO",
+      "line": "I updated the student publication’s stories and layouts and monitored site performance."
+    },
+    {
+      "position": 11,
+      "name": "Systems analysis",
+      "short": "Analysis",
+      "symbol": "flow",
+      "project": "Seated",
+      "line": "I translated university event policies into requirements for reserving a seat."
+    },
+    {
+      "position": 12,
+      "name": "Testing",
+      "short": "Testing",
+      "symbol": "check",
+      "project": "Seated",
+      "line": "I tested the seat selection and booking flows for functional and usability issues.",
+      "inIndex": "Software testing"
+    }
+  ],
+  "index": [
+    {
+      "group": "Languages",
+      "skills": [
+        "JavaScript",
+        "TypeScript",
+        "PHP",
+        "HTML",
+        "CSS"
+      ]
+    },
+    {
+      "group": "Web & mobile",
+      "skills": [
+        "React",
+        "Next.js",
+        "React Native",
+        "Expo",
+        "Tailwind CSS",
+        "Vite",
+        "Material UI",
+        "Chakra UI"
+      ]
+    },
+    {
+      "group": "Services & tools",
+      "skills": [
+        "Supabase",
+        "WordPress",
+        "Figma",
+        "Git",
+        "GitHub",
+        "Docker",
+        "VS Code"
+      ]
+    },
+    {
+      "group": "Practice",
+      "skills": [
+        "Systems analysis",
+        "UI/UX design",
+        "Prototyping",
+        "Responsive UI",
+        "Software testing",
+        "Technical documentation"
+      ]
+    }
+  ]
+}
