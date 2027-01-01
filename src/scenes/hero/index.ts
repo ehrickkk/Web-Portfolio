@@ -272,10 +272,11 @@ export const makeHero: MakeScene<HeroData> = async (host, { data, calm, place, o
   const ratio = window.devicePixelRatio || 1
   const { bar, foot } = data.room()
   const plan = planHero(clientWidth, clientHeight, bar, foot)
+  const canvases = [made.suit, made.pins, made.card]
   const open: { dispose(): void }[] = []
   // From the first moment on: the graphics can also go away while everything is still loading.
   let lost = false
-  for (const canvas of [made.suit, made.pins, made.card])
+  for (const canvas of canvases)
     canvas.addEventListener('webglcontextlost', () => {
       // dispose() gives the graphics back on purpose. Only a loss that nobody asked for is news.
       if (lost || !made.layers.root.isConnected) return
@@ -296,6 +297,8 @@ export const makeHero: MakeScene<HeroData> = async (host, { data, calm, place, o
     const pins = new Pins(made.pins, plan, ratio, calm)
     open.push(pins)
 
+    // The browser tells about a loss only when it has time. Do not show a broken picture until then.
+    if (canvases.some((c) => c.getContext('webgl2')?.isContextLost())) throw new Error('The graphics went away while loading')
     const hideCard = (hide: boolean) => {
       hidden = hide
       tell(card.facing)

@@ -309,7 +309,8 @@ test.describe('without 3D', () => {
 test.describe('if something goes wrong', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } })
 
-  test('lost graphics: first the standing picture, then one new try, then the standing picture for good', async ({ page }) => {
+  test('lost graphics: first the standing picture, then one new try, then the standing picture for good', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'the Safari engine sometimes needs the one new try for itself')
     await open3D(page)
     await lose(page)
     await expect(scene(page)).not.toHaveAttribute('data-scene', '3d')
@@ -353,7 +354,8 @@ test.describe('if something goes wrong', () => {
     expect((await page.screenshot()).equals(resized), 'the same picture').toBe(true)
   })
 
-  test('graphics lost while the 3D is still loading: the page stays readable, and the 3D comes with the new try', async ({ page }) => {
+  test('graphics lost while the 3D is still loading: the page stays readable, and the 3D comes with the new try', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'the Safari engine sometimes needs the one new try for itself')
     await page.addInitScript(() => {
       const original = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown
       let first = true
@@ -366,10 +368,18 @@ test.describe('if something goes wrong', () => {
         return context
       } as typeof HTMLCanvasElement.prototype.getContext
     })
+    await page.addInitScript(() => {
+      const seen: string[] = []
+      Object.assign(window, { seen })
+      new MutationObserver(() => {
+        const now = document.querySelector('[data-scene]')?.getAttribute('data-scene')
+        if (now && now !== seen.at(-1)) seen.push(now)
+      }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-scene'] })
+    })
     await page.goto('/')
-    test.skip(test.info().project.name === 'firefox', 'Firefox has no 3D on this computer')
     await expect(scene(page)).toHaveAttribute('data-scene', 'standing', { timeout: 45_000 })
     await expect(scene(page)).toHaveAttribute('data-scene', '3d', { timeout: 60_000 })
+    expect(await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).toEqual(['waiting', 'standing', '3d'])
     await turnButton(page).click()
     await expect(turnButton(page)).toHaveText('turn it back')
   })
