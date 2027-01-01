@@ -12,7 +12,7 @@ Added
 - Finished pages for every address, readable without JavaScript: `/`, `/projects` and `/projects/<name>`.
 - A page for wrong addresses that answers with the status 404, new icons, web manifest and link picture.
 - Own title, description, canonical address and link preview for every page.
-- One scroll reader (`src/engine/scroll.ts`) that also brings visitors back to their old place, and the interface that every 3D scene will follow (`src/engine/scene.ts`).
+- One scroll reader (`src/engine/scroll.ts`) that also brings visitors back to their old place and takes the keyboard along, and the interface that every 3D scene will follow (`src/engine/scene.ts`).
 - Security headers in `vercel.json`. The Content-Security-Policy only reports until step 9.
 - Tests in the engines of Chrome, Firefox and Safari, size limits, automatic checks on GitHub, weekly check of the packages (Dependabot, active after the launch).
 - Node 24 is written down in `.nvmrc` and `package.json`.

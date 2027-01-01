@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process'
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -89,6 +90,19 @@ describe('a mistake stops the build and is named', () => {
     change('skills.json', (d) => Object.assign(d.keys[0], { project: 'Nothing', symbol: 'nothing', name: 'Nothing' }))
     expect(problems()).toHaveLength(3)
   })
+})
+
+describe('the real build', () => {
+  it('stops and names the file and the field', () => {
+    change('projects.json', (d) => (d[0].links.live = 'javascript:alert(1)'))
+    const { status, stdout, stderr } = spawnSync(
+      process.execPath,
+      ['node_modules/vite/bin/vite.js', 'build', '--outDir', join(dir, 'out')],
+      { env: { ...process.env, CONTENT_DIR: dir }, encoding: 'utf8' },
+    )
+    expect(status).not.toBe(0)
+    expect(stdout + stderr).toContain('projects.json: 0.links.live: must start with https://')
+  }, 30_000)
 })
 
 describe('what is allowed', () => {

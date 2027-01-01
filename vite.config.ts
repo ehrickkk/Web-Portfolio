@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs'
 import { resolve } from 'node:path'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -11,17 +11,19 @@ function keepManifestPrivate(): Plugin {
     name: 'press-manifest',
     apply: 'build',
     closeBundle() {
-      if (this.environment.name !== 'client') return
+      // This also runs after a build that failed. Then there is no list, and the real mistake must stay visible.
+      const list = resolve('dist/.vite/manifest.json')
+      if (this.environment.name !== 'client' || !existsSync(list)) return
       const target = resolve('node_modules/.cache/press')
       mkdirSync(target, { recursive: true })
-      renameSync(resolve('dist/.vite/manifest.json'), resolve(target, 'manifest.json'))
+      renameSync(list, resolve(target, 'manifest.json'))
       rmSync(resolve('dist/.vite'), { recursive: true, force: true })
     },
   }
 }
 
 export default defineConfig(({ isSsrBuild }) => ({
-  plugins: [contentPlugin(), react(), tailwindcss(), keepManifestPrivate()],
+  plugins: [contentPlugin(process.env.CONTENT_DIR), react(), tailwindcss(), keepManifestPrivate()],
   build: isSsrBuild
     ? { copyPublicDir: false }
     : {

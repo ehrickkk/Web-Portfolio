@@ -13,6 +13,13 @@ function loadKeepsPlace(): boolean {
   return entry?.type === 'reload' || entry?.type === 'back_forward'
 }
 
+/** Safari jumps to the #part by itself before this code runs. That is not a visitor who scrolled. */
+function isJump(part: HTMLElement | null): boolean {
+  if (!part) return false
+  const end = document.documentElement.scrollHeight - window.innerHeight
+  return Math.abs(window.scrollY - Math.min(part.getBoundingClientRect().top + window.scrollY, end)) <= 2
+}
+
 /** Nothing is measured while the page is built, and React warns about layout effects there. */
 const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
@@ -40,10 +47,11 @@ export function ScrollPlace() {
     const all = (places.current ??= readPlaces(storage))
     const id = entryId(key, path)
     now.current = { id, path }
-    // The finished page can be scrolled before this code runs. Never pull such a visitor away.
     const first = !started.current
     started.current = true
-    if (first && window.scrollY > 0) return
+    const part = hash ? document.getElementById(partOf(hash)) : null
+    // The finished page can be scrolled before this code runs. Never pull such a visitor away.
+    if (first && window.scrollY > 0 && !isJump(part)) return
     // New browsers give back a promise from scrollTo. It must not leave this effect: React would call it as a clean-up.
     const go = (y: number): void => {
       window.scrollTo({ top: y, left: 0, behavior: 'instant' })
@@ -57,9 +65,13 @@ export function ScrollPlace() {
       }
       all.delete(id)
     }
-    const part = hash ? document.getElementById(partOf(hash)) : null
     if (part) part.scrollIntoView({ behavior: 'instant' })
     else if (!first) go(0)
+    // The keyboard and the screen reader go along: to the part, or to the heading of the new page.
+    const target = part ?? document.querySelector('h1')
+    if (first || !(target instanceof HTMLElement)) return
+    target.tabIndex = -1
+    target.focus({ preventScroll: true })
   }, [path, hash, key, how])
 
   useEffect(() => {

@@ -1,5 +1,5 @@
 /** Title, description and link picture of every address. Used for the finished files and when the page changes in the browser. */
-import { findProject, site } from './content'
+import { findProject, projects, site } from './content'
 
 export interface Head {
   title: string
@@ -15,7 +15,8 @@ export function headOf(pathname: string): Head {
     url,
   })
   if (pathname === '/') return { title: site.title, description: site.description, url }
-  if (/^\/projects\/?$/.test(pathname)) return named(site.projects.all)
+  if (/^\/projects\/?$/.test(pathname))
+    return named(site.projects.all, `${site.projects.all}: ${projects.map((p) => p.title).join(', ')}.`)
   const project = findProject(pathname.match(/^\/projects\/([^/]+)\/?$/)?.[1])
   return project ? named(project.title, project.line) : named(site.notFound.heading)
 }
