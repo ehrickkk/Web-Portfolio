@@ -1,3 +1,4 @@
+import { NoGraphics } from '../../engine/scene'
 import { loseContext, makeProgram, type Program } from './gl'
 import { SUIT_KEPT, SUIT_LIGHT, WHOLE_WINDOW } from './suit.glsl'
 
@@ -49,7 +50,7 @@ export class Suit {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
     const gl = canvas.getContext('webgl2', { alpha: false, antialias: false, powerPreference: 'low-power' })
-    if (!gl) throw new Error('No WebGL 2 for the suit')
+    if (!gl) throw new NoGraphics('No WebGL 2 for the suit')
     this.gl = gl
     gl.bindVertexArray(gl.createVertexArray())
     this.folds = makeProgram(gl, WHOLE_WINDOW, SUIT_KEPT)

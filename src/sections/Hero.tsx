@@ -144,6 +144,8 @@ export function Hero() {
         <h1 id="name" className={css.name}>
           {site.name}
         </h1>
+        {/* On the card the role is only a picture. */}
+        <p className={css.name}>{site.role}</p>
         <noscript>
           <style>{NO_SCRIPT}</style>
         </noscript>

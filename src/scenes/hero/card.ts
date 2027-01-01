@@ -107,18 +107,24 @@ export class Card {
     const photo = new Image()
     photo.src = portraitUrl
     await soon([photo.decode(), ...[500, 600].map((w) => document.fonts.load(`${w} 40px DM`))])
-    return new Card(canvas, photo, words, plan, pixelRatio, calm, tell)
+    const stage = new Stage(canvas, DISTANCE)
+    try {
+      return new Card(stage, photo, words, plan, pixelRatio, calm, tell)
+    } catch (e) {
+      stage.dispose()
+      throw e
+    }
   }
 
   private constructor(
-    canvas: HTMLCanvasElement, photo: HTMLImageElement, words: CardWords, plan: Plan, pixelRatio: number, calm: boolean,
+    stage: Stage, photo: HTMLImageElement, words: CardWords, plan: Plan, pixelRatio: number, calm: boolean,
     tell: (side: Side) => void,
   ) {
     this.photo = photo
     this.words = words
     this.calm = calm
     this.tell = tell
-    this.stage = new Stage(canvas, DISTANCE)
+    this.stage = stage
     const { renderer, scene } = this.stage
     this.room = studio(renderer, { warm: [1, 0.998, 0.985], floor: [0.16, 0.16, 0.16], dark: 0.1, level: 1.05, sheen: true })
     // A mirror needs something dark to reflect.

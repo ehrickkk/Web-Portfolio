@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type RefObject } from 'react'
-import type { MakeScene, Scene, SceneEvent } from './scene'
+import { NoGraphics, type MakeScene, type Scene, type SceneEvent } from './scene'
 import { useSupport } from './support'
 
 /** A scene is made this many windows before it is needed. */
 const AHEAD = 1.5
-/** After the browser took the graphics away, wait this long before the one new try. */
+/** After the 3D failed or the browser took the graphics away, wait this long before the one new try. */
 const TRY_AGAIN = 1500
+const TRIES = 2
 
 interface Use<D> {
   /** the section, and the element in it that the scene fills */
@@ -23,13 +24,12 @@ const isSmall = () => window.matchMedia('(pointer: coarse)').matches && Math.min
 
 /**
  * Starts a scene when the visitor comes near, lets it sleep out of sight, and removes it.
- * Without 3D, or after the graphics were lost twice, the standing picture takes its place.
+ * Without 3D, or after it failed twice, the standing picture takes its place.
  */
 export function useScene<D>({ section, host, data, with3D, standing, onEvent }: Use<D>) {
   const { known, gl, calm } = useSupport()
   const [near, setNear] = useState(false)
   const [losses, setLosses] = useState(0)
-  const [broken, setBroken] = useState(false)
   const [resting, setResting] = useState(false)
   const scene = useRef<Scene<D> | null>(null)
   const visible = useRef(true)
@@ -38,7 +38,7 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
     latest.current = { data, with3D, standing, onEvent }
   })
 
-  const use3D = gl && !broken && !resting && losses < 2
+  const use3D = gl && !resting && losses < TRIES
 
   useEffect(() => {
     const element = section.current
@@ -68,6 +68,11 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
     let again: ReturnType<typeof setTimeout> | undefined
     let size = ''
 
+    /** the standing picture takes over, and the 3D gets one new try */
+    const fail = () => {
+      setLosses((n) => n + 1)
+      setResting(true)
+    }
     const fit = () => {
       const { clientWidth: w, clientHeight: h } = element
       const ratio = window.devicePixelRatio || 1
@@ -92,10 +97,7 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
         calm,
         onEvent(e) {
           if (over) return
-          if (e.type === 'lost') {
-            setLosses((n) => n + 1)
-            setResting(true)
-          }
+          if (e.type === 'lost') fail()
           latest.current.onEvent?.(e)
         },
       })
@@ -112,7 +114,9 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
     start().catch((e: unknown) => {
       if (over) return
       console.warn('The 3D could not start, the standing picture takes its place.', e)
-      if (use3D) setBroken(true)
+      if (!use3D) return
+      if (e instanceof NoGraphics) setLosses(TRIES)
+      else fail()
     })
     return () => {
       over = true

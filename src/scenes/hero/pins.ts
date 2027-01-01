@@ -1,3 +1,4 @@
+import { NoGraphics } from '../../engine/scene'
 import { clamp, ramp } from '../shared/math'
 import { loseContext, makeProgram, type Program } from './gl'
 import { lettersOf } from './letters'
@@ -85,7 +86,7 @@ export class Pins {
     const gl = canvas.getContext('webgl2', {
       alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: 'high-performance',
     })
-    if (!gl) throw new Error('No WebGL 2 for the pins')
+    if (!gl) throw new NoGraphics('No WebGL 2 for the pins')
     this.gl = gl
     this.pin = makeProgram(gl, PIN_SHAPE, PIN_STEEL)
     this.floor = makeProgram(gl, FLOOR_SHAPE, FLOOR_SHADOW)

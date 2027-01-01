@@ -33,6 +33,11 @@ export interface Scene<D> {
 
 export type SceneEvent = { type: 'ready' | 'select' | 'done' | 'lost'; id?: string }
 
+/** This device has no 3D at all. Trying again makes no sense. */
+export class NoGraphics extends Error {
+  override name = 'NoGraphics'
+}
+
 export type MakeScene<D> = (
   /** the scene makes its own canvases in here. The hero needs three */
   host: HTMLElement,

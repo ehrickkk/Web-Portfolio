@@ -14,6 +14,18 @@ export interface StudioLight {
   sheen?: boolean
 }
 
+/**
+ * The soft part of the light is made by the graphics card. In the Safari engine of a test computer it sometimes stayed
+ * black, and then the metal looks dark and dirty. One point is enough to know. The scene then gets one new try.
+ */
+function isComplete(renderer: WebGLRenderer, target: WebGLRenderTarget): boolean {
+  const point = new Uint16Array(4)
+  renderer.readRenderTargetPixels(target, SOFT.x, SOFT.y, 1, 1, point)
+  return point[0] + point[1] + point[2] > 0
+}
+/** a point in the first soft level of the light, in a picture of 768 × 1024 */
+const SOFT = { x: 40, y: 600 }
+
 /** The photo studio that the metal reflects. Call dispose() on the result when the scene ends. */
 export function studio(renderer: WebGLRenderer, light: StudioLight): WebGLRenderTarget {
   const { warm = [1, 0.985, 0.955], floor = [0.62, 0.58, 0.5], level = 1, dark = 0.16, sheen = false } = light
@@ -59,5 +71,9 @@ export function studio(renderer: WebGLRenderer, light: StudioLight): WebGLRender
   generator.dispose()
   sphere.dispose()
   material.dispose()
+  if (!isComplete(renderer, target)) {
+    target.dispose()
+    throw new Error('The studio light is not complete')
+  }
   return target
 }

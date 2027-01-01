@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The new site w
 
 ## [Unreleased]
 
+### Step 2: hero
+
+Added
+- The hero with the suit, the chrome ID card on its strap, the name in steel pins, both lines and the menu (`src/scenes/hero`, `src/sections/Hero.tsx`). Light, sizes, colours and times are those of the approved preview.
+- Shared 3D tools for the later sections: metal, cloth, studio light, EL mark (`src/scenes/shared`).
+- One drawing loop that sleeps when nothing moves (`src/engine/loop.ts`), and the part that starts, pauses and removes scenes (`src/engine/useScene.ts`).
+- A standing picture for browsers without 3D. It also takes over if the graphics fail, and the 3D gets one new try.
+- A rough trial of the camera move to About. Step 3 finishes it.
+- A speed display for tests on a real phone: add `?speed` to the address. It goes away in step 9.
+
+Changed
+- On phones, a finger that starts on the card can scroll the page up and down. Sideways swings the card. In the preview the page did not scroll there.
+
 ### Step 1: foundation of the new site
 
 Added
