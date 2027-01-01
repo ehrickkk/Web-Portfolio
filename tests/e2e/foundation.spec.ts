@@ -47,9 +47,13 @@ test.describe('without JavaScript', () => {
     const text = ((await page.locator('#root').textContent()) ?? '').replace(/\s+/g, ' ')
     const site = json<Record<string, unknown>>('site')
     const about = { ...(site.about as object), studyShort: '', steps: (site.about as { steps: { text: string }[] }).steps.map((s) => s.text) }
+    const scroll = json<{ title: string; line: string; meta: string; steps: unknown; scroll?: unknown }[]>('projects').filter((p) => p.scroll)
+    const hero = site.hero as { line: string; small: string }
+    expect(scroll).toHaveLength(3)
     const wanted = [
       ...wordsOf({ about, experience: site.experience, contact: site.contact }),
-      site.name, site.openTo, site.reply, site.email,
+      ...scroll.flatMap((p) => wordsOf([p.title, p.line, p.meta, p.steps])),
+      hero.line, hero.small, site.role, site.name, site.openTo, site.reply, site.email,
       ...wordsOf(json('roles')), ...wordsOf(json('awards')),
       ...wordsOf((json('skills') as { index: unknown }).index),
       ...(json('skills') as { keys: { line: string }[] }).keys.map((k) => k.line),
@@ -80,16 +84,18 @@ for (const address of PAGES)
   })
 
 test('every page has its own title, description and link picture in the finished file', async ({ request }) => {
-  const seen = new Set<string>()
+  const titles = new Set<string>()
+  const descriptions = new Set<string>()
   for (const address of PAGES) {
     const html = await (await request.get(address)).text()
-    const title = html.match(/<title>(.*?)<\/title>/)?.[1] ?? ''
-    expect(seen.has(title), title).toBe(false)
-    seen.add(title)
-    expect(html).toMatch(/<meta name="description" content=".+?"/)
+    titles.add(html.match(/<title>(.+?)<\/title>/)?.[1] ?? '')
+    descriptions.add(html.match(/<meta name="description" content="(.+?)"/)?.[1] ?? '')
     expect(html).toContain('og:image" content="https://ericlor.vercel.app/share.jpg"')
     expect(html).not.toMatch(/<!--(head|body)-->/)
   }
+  expect(titles.size).toBe(PAGES.length)
+  expect(descriptions.size).toBe(PAGES.length)
+  expect(titles.has('') || descriptions.has('')).toBe(false)
 })
 
 test('a wrong address shows the new page and answers 404', async ({ page }) => {
@@ -102,10 +108,13 @@ test('a wrong address shows the new page and answers 404', async ({ page }) => {
   await expect(page).toHaveTitle('Eric Lor | Software that fits')
 })
 
-test('an address with / at the end leads to the one without', async ({ request }) => {
-  const answer = await request.get('/projects/', { maxRedirects: 0 })
-  expect(answer.status()).toBe(308)
-  expect(answer.headers().location).toBe('/projects')
+test('there is only one address for every page', async ({ request }) => {
+  const pairs = [['/projects/', '/projects'], ['/index.html', '/'], ['/projects/index.html', '/projects'], ['/projects/seated/index.html', '/projects/seated']]
+  for (const [long, short] of pairs) {
+    const answer = await request.get(long, { maxRedirects: 0 })
+    expect(answer.status(), long).toBe(308)
+    expect(answer.headers().location, long).toBe(short)
+  }
 })
 
 test('the security headers are there', async ({ request }) => {
@@ -150,28 +159,67 @@ test('the menu goes to a section, also from another page', async ({ page }) => {
   await expect(page.locator('h1')).toBeVisible()
 })
 
-test('someone who scrolls before the scripts are there stays where they are', async ({ page }) => {
+test('someone who scrolls after a Reload, before the scripts are there, is not pulled back', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => scrollTo(0, 1500))
+  await page.waitForTimeout(400)
   let go = () => {}
   const wait = new Promise<void>((done) => (go = done))
   await page.route('**/assets/*.js', async (route) => {
     await wait
     await route.continue()
   })
-  await page.goto('/', { waitUntil: 'commit' })
+  await page.reload({ waitUntil: 'commit' })
   await page.locator('#contact').waitFor()
-  await page.evaluate(() => scrollTo(0, 600))
+  await page.waitForTimeout(300)
+  await page.mouse.move(400, 300)
+  await page.mouse.wheel(0, 400)
+  await page.waitForTimeout(500)
+  const there = await page.evaluate(() => scrollY)
+  expect(there).toBeGreaterThan(200)
+  expect(there).toBeLessThan(1400)
   go()
   await page.waitForLoadState('load')
-  await page.waitForTimeout(400)
-  expect(await page.evaluate(() => scrollY)).toBe(600)
+  await page.waitForTimeout(500)
+  expect(await page.evaluate(() => scrollY)).toBe(there)
 })
 
-test('Reload keeps the place', async ({ page }) => {
+for (const address of ['/', '/#contact'])
+  test(`Reload keeps the place at ${address}`, async ({ page }) => {
+    await page.goto(address)
+    await page.waitForTimeout(200)
+    await page.evaluate(() => scrollTo(0, 700))
+    await page.waitForTimeout(400)
+    await page.reload()
+    await page.waitForTimeout(400)
+    expect(await page.evaluate(() => scrollY)).toBe(700)
+  })
+
+test('the keyboard goes along with the menu, and with a new page', async ({ page, browserName }) => {
   await page.goto('/')
-  await page.evaluate(() => scrollTo(0, 700))
-  await page.waitForTimeout(400)
-  await page.reload()
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(700)
+  await page.getByRole('navigation').getByRole('link', { name: 'Contact' }).press('Enter')
+  await expect(page.locator('#contact')).toBeFocused()
+  if (browserName !== 'webkit') {
+    await page.keyboard.press('Tab')
+    await expect(page.getByRole('link', { name: 'eric.develos.lor@gmail.com' })).toBeFocused()
+  }
+  await page.getByRole('link', { name: 'View all projects' }).press('Enter')
+  await expect(page.getByRole('heading', { name: 'All projects' })).toBeFocused()
+})
+
+test('the classes of Tailwind are stronger than the basic styles', async ({ page }) => {
+  await page.goto('/')
+  const order = await page.evaluate(() => {
+    const names: string[] = []
+    for (const sheet of document.styleSheets)
+      for (const rule of sheet.cssRules) {
+        if (rule instanceof CSSLayerStatementRule) names.push(...rule.nameList)
+        if (rule instanceof CSSLayerBlockRule) names.push(rule.name)
+      }
+    return [...new Set(names)].filter((n) => ['theme', 'base', 'utilities'].includes(n))
+  })
+  expect(order.indexOf('base')).toBeGreaterThanOrEqual(0)
+  if (order.includes('utilities')) expect(order.indexOf('utilities')).toBeGreaterThan(order.indexOf('base'))
 })
 
 for (const [width, height] of [[1920, 1080], [1464, 642], [1440, 900], [1024, 768], [390, 844], [360, 640], [320, 568]])
@@ -185,12 +233,17 @@ for (const [width, height] of [[1920, 1080], [1464, 642], [1440, 900], [1024, 76
           .map((e) => e.outerHTML.slice(0, 80)),
       )
       expect(over, address).toEqual([])
+      // also the text itself, not only its box
+      expect(await page.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth), address).toBe(true)
     }
   })
 
-test('text at 200 per cent stays readable', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await page.goto('/')
-  await page.addStyleTag({ content: 'html{font-size:200%}' })
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
-})
+for (const width of [1280, 390])
+  test(`text at 200 per cent stays readable, ${width} wide`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    for (const address of ['/', '/projects/seated']) {
+      await page.goto(address)
+      await page.addStyleTag({ content: 'html{font-size:200%}' })
+      expect(await page.evaluate(() => document.body.scrollWidth <= document.documentElement.clientWidth), address).toBe(true)
+    }
+  })

@@ -21,10 +21,13 @@
       sans-serif;
     letter-spacing: -0.005em;
     overflow-x: clip;
+    /* a long email or word breaks before it is cut off */
+    overflow-wrap: anywhere;
   }
   h1,
   h2,
   h3,
+  h4,
   p,
   ul,
   dl,
@@ -52,6 +55,10 @@
     outline: 2px solid currentColor;
     outline-offset: 3px;
     border-radius: 2px;
+  }
+  /* a section or heading that only gets the focus so that the next Tab goes on from there */
+  [tabindex='-1']:focus {
+    outline: none;
   }
 }
 

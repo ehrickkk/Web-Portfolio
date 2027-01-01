@@ -1,5 +1,5 @@
 /**
- * Serves `dist` the way Vercel does: the headers of vercel.json, no "/" at the end of an address,
+ * Serves `dist` the way Vercel does: the headers of vercel.json, no "/" and no ".html" at the end of an address,
  * and 404.html with the real status 404. Only for tests and for looking at the finished site on your computer.
  */
 import { createReadStream, readFileSync, statSync } from 'node:fs'
@@ -51,8 +51,9 @@ createServer((request, response) => {
   }
   for (const rule of rules)
     if (rule.test.test(path)) for (const h of rule.headers) response.setHeader(h.key, h.value)
-  if (path !== '/' && path.endsWith('/')) {
-    response.writeHead(308, { Location: path.replace(/\/+$/, '') || '/' }).end()
+  const clean = path.replace(/(\/index)?\.html$/, '').replace(/\/+$/, '') || '/'
+  if (clean !== path) {
+    response.writeHead(308, { Location: encodeURI(clean) }).end()
     return
   }
   const wanted = resolve(join(DIST, path))
