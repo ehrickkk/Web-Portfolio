@@ -6,8 +6,11 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // The computers of GitHub have no graphics card. Two 3D pages side by side can stop a browser there for seconds.
+  workers: process.env.CI ? 1 : undefined,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
-  timeout: 60_000,
+  timeout: process.env.CI ? 120_000 : 60_000,
+  expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   use: { baseURL: 'http://localhost:4173', trace: 'retain-on-failure' },
   webServer: { command: 'node scripts/serve.ts', url: 'http://localhost:4173', reuseExistingServer: !process.env.CI },
   projects: [

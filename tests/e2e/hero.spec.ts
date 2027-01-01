@@ -236,6 +236,8 @@ test.describe('standing still (reduced motion)', () => {
   })
 
   test('let go, the card hangs still at once, and a finger that scrolls leaves the light alone', async ({ page, browserName }) => {
+    test.setTimeout(240_000)
+    await page.setViewportSize({ width: 640, height: 400 }) // many pictures, so small ones
     await open3D(page, '/?speed')
     await rest(page)
     const home = await middleOf(page)
