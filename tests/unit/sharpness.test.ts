@@ -91,6 +91,20 @@ describe('how sharp suit, pins and card are', () => {
     run(pace, 48, 40)
     expect(device(pace, 400, (part) => 8 + 40 * part * part)).toBe(0.5)
   })
+  it('also if fewer pixels helped a little then', () => {
+    const pace = new Pace()
+    device(pace, 48, (part) => (part > 0.7 ? 40 : part > 0.5 ? 36 : 33))
+    expect(device(pace, 400, (part) => (part > 0.7 ? 40 : part > 0.5 ? 24 : 16.7))).toBe(0.5)
+  })
+  it('a fast device that is busy for a second every minute is sharp nearly all the time', () => {
+    const pace = new Pace()
+    let sharp = 0
+    for (let second = 0; second < 600; second++) {
+      const took = second % 60 ? 16.7 : 33
+      for (let i = 0; i < 1000 / took; i++) if (pace.next(took, true) === 1) sharp += took / 1000
+    }
+    expect(sharp / 600).toBeGreaterThan(0.85)
+  })
   it('a battery saver that ends is no reason to stay slow later', () => {
     const pace = new Pace()
     run(pace, 600, 33.3)

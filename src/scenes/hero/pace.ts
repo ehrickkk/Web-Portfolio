@@ -12,7 +12,9 @@ const PATIENCE = 20
 const SOON = 5
 /** A try that fails, or a success that does not last, makes the next wait so many times longer */
 const LATER = 3
-/** If fewer pixels did not help at all, they are tried once more after so many measurements. Perhaps the page was still loading */
+/** Sharp and smooth for so many measurements more (about 10 seconds): this device is fast, and what was before is forgotten */
+const TRUST = 50
+/** If nothing was smooth, fewer pixels are tried once more after so many measurements. Perhaps the page was still loading */
 const AGAIN = 6
 
 /**
@@ -72,8 +74,13 @@ export class Pace {
       this.smooth = this.patience - SOON
       this.forget()
     }
-    if (!this.level) this.forget()
-    else if (this.smooth > this.patience) {
+    if (!this.level) {
+      this.forget()
+      if (this.smooth > this.patience + TRUST) {
+        this.won = false
+        this.patience = PATIENCE
+      }
+    } else if (this.smooth > this.patience) {
       this.smooth = 0
       this.won = false
       this.back = this.level--
@@ -89,7 +96,7 @@ export class Pace {
       this.back = 0
       this.patience *= LATER
     } else if (this.done) {
-      if (!this.level && ++this.tired === AGAIN) this.forget()
+      if (++this.tired === AGAIN) this.forget()
     } else if (!first) {
       if (this.won) this.patience *= LATER
       this.won = false
