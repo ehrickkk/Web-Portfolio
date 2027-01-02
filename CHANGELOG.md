@@ -18,7 +18,7 @@ Added
 Changed
 - On phones, a finger that starts on the card can scroll the page up and down. Sideways swings the card. In the preview the page did not scroll there.
 - The steel pins move more smoothly. The letters glide over the pins instead of jumping from pin to pin, pins sink faster so a moving letter stays readable, the hill under the pointer glides along, and a ripple is a real wave (`src/scenes/hero/field.ts`). At rest the name looks exactly as before.
-- On a slow device, suit, name and card have fewer pixels while something moves, with one common rule. At rest they are always sharp. In the preview they could stay coarse. The light on the suit then changes in every second picture.
+- On a slow device, suit, name and card have fewer pixels while something moves, with one common rule. At rest they are always sharp. In the preview they could stay coarse. The light on the suit then changes in every second picture. A device that was only busy for a moment gets the sharp pictures back.
 - With reduced motion, the card turns and goes back to its place in one short, even movement, without swinging. The hero appears softly, and the card fades together with the suit. In the preview the card jumped to its other side, swung back, and disappeared in the middle of the change.
 - In a very small window with very large text there is no room for the card. Then it is left out, and the words stay readable.
 

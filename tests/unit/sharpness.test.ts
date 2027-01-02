@@ -62,7 +62,8 @@ describe('how sharp suit, pins and card are', () => {
     for (const [pictures, took] of [[3, 100], [30, 33], [40, 50], [8, 300]]) {
       const pace = new Pace()
       run(pace, pictures, took)
-      expect(run(pace, 1200, 16.7), `${pictures} pictures of ${took} ms`).toBe(1)
+      // 8 seconds of movement
+      expect(run(pace, 480, 16.7), `${pictures} pictures of ${took} ms`).toBe(1)
     }
   })
   it('a slow device tries the sharper picture only now and then', () => {
@@ -75,13 +76,41 @@ describe('how sharp suit, pins and card are', () => {
       if (part === 1) sharp++
     }
     expect(part).toBe(0.7)
-    // the start, and three tries in one minute
+    // the start, and two or three tries in one minute
     expect(sharp).toBeLessThanOrEqual(4 * 12)
   })
-  it('a browser that never shows more than 30 pictures per second stays sharp after one search', () => {
+  it('a browser that never shows more than 30 pictures per second stays sharp after two searches', () => {
     const pace = new Pace()
     run(pace, 48, 33.3)
-    expect(fewest(pace, Array<number>(3000).fill(33.3))).toBe(1)
+    expect(fewest(pace, Array<number>(5 * 12).fill(33.3)), 'after the first').toBe(1)
+    run(pace, 5 * 12, 33.3)
+    expect(fewest(pace, Array<number>(5000).fill(33.3)), 'after the second').toBe(1)
+  })
+  it('slow in every way while the page is loading: it is tried once more', () => {
+    const pace = new Pace()
+    run(pace, 48, 40)
+    expect(device(pace, 400, (part) => 8 + 40 * part * part)).toBe(0.5)
+  })
+  it('a battery saver that ends is no reason to stay slow later', () => {
+    const pace = new Pace()
+    run(pace, 600, 33.3)
+    run(pace, 600, 16.7)
+    expect(device(pace, 200, (part) => 8 + 40 * part * part)).toBe(0.5)
+  })
+  it('movements with a heavy and a light part do not change the sharpness again and again', () => {
+    for (const light of [0, 1, 6]) {
+      const pace = new Pace()
+      let [part, before, changes, time] = [1, 1, 0, 0]
+      while (time < 300_000) {
+        const heavy = time % ((2 + light) * 1000) < 2000
+        const took = heavy ? [40, 24, 16.7][[1, 0.7, 0.5].indexOf(part)] ?? 16.7 : 16.7
+        time += took
+        part = pace.next(took, true)
+        if (part !== before) changes++
+        before = part
+      }
+      expect(changes, `in 5 minutes with ${light} s light`).toBeLessThanOrEqual(20)
+    }
   })
   it('when a hot phone has cooled down, everything can be decided again', () => {
     const pace = new Pace()
