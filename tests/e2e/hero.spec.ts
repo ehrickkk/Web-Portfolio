@@ -558,6 +558,60 @@ test.describe('with movement', () => {
     expect(await difference(page, first, await page.screenshot())).toBeLessThan(0.5)
   })
 
+  // A phone stuttered here: 200 000 triangles for the name and 70 orders for the card, in every picture.
+  test('one picture stays light for a phone', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'the same orders in every browser')
+    await page.setViewportSize({ width: 360, height: 651 })
+    await page.addInitScript(() => {
+      const count = { orders: 0, corners: 0 }
+      Object.assign(window, { count })
+      const all = WebGL2RenderingContext.prototype as unknown as Record<string, (...a: number[]) => void>
+      const corners: Record<string, (a: number[]) => number> = {
+        drawArrays: (a) => a[2], drawElements: (a) => a[1],
+        drawArraysInstanced: (a) => a[2] * a[3], drawElementsInstanced: (a) => a[1] * a[4],
+      }
+      for (const [name, of] of Object.entries(corners)) {
+        const original = all[name]
+        all[name] = function (...a) {
+          count.orders++
+          count.corners += of(a)
+          original.apply(this, a)
+        }
+      }
+    })
+    await open3D(page, '/?speed')
+    await rest(page)
+    const { orders, corners } = await page.evaluate(async () => {
+      const { count } = window as unknown as { count: { orders: number; corners: number } }
+      const drawn = () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      document.getElementById('card')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+      await drawn()
+      const before = { ...count }
+      await new Promise(requestAnimationFrame)
+      return { orders: count.orders - before.orders, corners: count.corners - before.corners }
+    })
+    expect(orders).toBeGreaterThan(5)
+    expect(orders).toBeLessThanOrEqual(30)
+    expect(corners).toBeLessThan(160_000)
+  })
+
+  test('the speed test finds out by itself what costs how much, and leaves the hero as it was', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'one browser is enough for a tool that goes away again')
+    await page.setViewportSize({ width: 360, height: 651 })
+    const bad = watch(page)
+    await open3D(page, '/?speed=test')
+    const table = page.locator('#speed')
+    await expect(table).toHaveAttribute('data-done', 'true', { timeout: 200_000 })
+    const lines = (await table.textContent())!.split('\n')
+    const rows = lines.filter((l) => /^[a-z].*\d\.\d +\d+\.\d +\d+$/.test(l))
+    expect(rows).toHaveLength(11)
+    const ms = (name: string) => Number(rows.find((l) => l.startsWith(name))!.slice(21, 27))
+    expect(ms('nothing drawn')).toBeLessThan(ms('sharp again') + 1)
+    expect(await table.evaluate((t) => t.scrollWidth <= t.clientWidth)).toBe(true)
+    expect(await page.locator('header').first().evaluate((h) => getComputedStyle(h).mixBlendMode)).toBe('difference')
+    expect(bad).toEqual([])
+  })
+
   test('scrolled away or in another tab, nothing is drawn', async ({ page }) => {
     await open3D(page, '/?speed')
     await page.evaluate(() => document.getElementById('contact')!.scrollIntoView())

@@ -40,6 +40,8 @@ export class Suit {
   private height = 0
   private keptFor = ''
   private need = true
+  /** another size empties the picture, so it must be drawn at once */
+  private empty = true
   private wanted: SuitLight | null = null
   /** pixels for each CSS pixel: now, and at best */
   private sharpness = 0
@@ -78,7 +80,7 @@ export class Suit {
     this.sharpness = k
     this.canvas.width = Math.round(this.width * k)
     this.canvas.height = Math.round(this.height * k)
-    this.need = true
+    this.need = this.empty = true
   }
 
   ripple(x: number, y: number, strength: number) {
@@ -118,9 +120,11 @@ export class Suit {
     return busy
   }
 
-  draw(moved: boolean) {
+  /** later: leave it out of this picture, the next one will have it */
+  draw(moved: boolean, later = false) {
     const s = this.wanted
-    if (!s || !(this.need || moved)) return
+    this.need ||= moved
+    if (!s || !this.need || (later && !this.empty)) return
     const { gl, width: W, height: H, lamp } = this
     this.keep(s)
     const { program, at } = this.light
@@ -138,7 +142,7 @@ export class Suit {
     gl.uniform1f(at.X, s.nowX - s.card.cx)
     gl.uniform1f(at.port, W / H < 0.9 ? 1 : 0)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
-    this.need = false
+    this.need = this.empty = false
   }
 
   /** Cloth never changes, so it is calculated once for each window size. The live part then only adds light. */

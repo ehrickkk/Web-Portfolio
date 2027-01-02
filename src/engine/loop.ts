@@ -3,6 +3,8 @@
  * so a page that stands still costs no battery.
  */
 
+import { trial } from './trial'
+
 /** took: real milliseconds since the last picture, or 0 for the first one after a sleep */
 type Draw = (seconds: number, took: number) => boolean
 
@@ -24,6 +26,11 @@ interface Task {
 
 /** pictures that are still drawn after the last movement */
 const AFTER = 30
+/**
+ * Seconds that one picture may move things on. A slow phone shows fewer pictures, but everything keeps its real speed.
+ * Only after a real stop, a tenth of a second and more, things go on from where they were.
+ */
+const LONGEST = 0.1
 const tasks = new Set<Task>()
 const listeners = new Set<() => void>()
 let frame = 0
@@ -36,11 +43,12 @@ export const isAsleep = () => ![...tasks].some((t) => t.running)
 
 function tick(now: number) {
   frame = 0
+  const start = performance.now()
   let drawn = false
   for (const task of tasks) {
     if (!task.running) continue
     const took = task.last ? now - task.last : 0
-    const seconds = took ? Math.min(0.034, took / 1000) : 1 / 60
+    const seconds = took ? Math.min(LONGEST, took / 1000) : 1 / 60
     task.last = now
     task.idle = task.draw(seconds, took) ? 0 : task.idle + 1
     drawn = true
@@ -49,6 +57,7 @@ function tick(now: number) {
   if (drawn) {
     total++
     for (const tell of listeners) tell()
+    trial.spent += performance.now() - start
   }
   next()
 }

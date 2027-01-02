@@ -31,13 +31,14 @@ export class Strap {
     g.setAttribute('normal', new BufferAttribute(new Float32Array(RINGS * POINTS * 3), 3))
     g.setAttribute('uv', new BufferAttribute(new Float32Array(RINGS * POINTS * 2), 2))
     const index: number[] = []
-    for (const [first, material] of [[0, 0], [2, 1], [4, 2], [6, 2]]) {
+    for (const [material, sides] of [[0], [2], [4, 6]].entries()) {
       const start = index.length
-      for (let i = 0; i < RINGS - 1; i++) {
-        const a = i * POINTS + first
-        const b = a + POINTS
-        index.push(a, b, a + 1, a + 1, b, b + 1)
-      }
+      for (const first of sides)
+        for (let i = 0; i < RINGS - 1; i++) {
+          const a = i * POINTS + first
+          const b = a + POINTS
+          index.push(a, b, a + 1, a + 1, b, b + 1)
+        }
       g.addGroup(start, index.length - start, material)
     }
     g.setIndex(index)

@@ -1,10 +1,11 @@
 import {
   CircleGeometry, Color, Curve, CylinderGeometry, DirectionalLight, ExtrudeGeometry, Group, Matrix4, Mesh,
   MeshBasicMaterial, MeshStandardMaterial, Path, PCFSoftShadowMap, Shape, TubeGeometry, Vector3,
-  type MeshPhysicalMaterial, type WebGLRenderTarget,
+  type Material, type MeshPhysicalMaterial, type WebGLRenderTarget,
 } from 'three'
 import { pause, soon } from '../shared/canvas'
 import { cloth } from '../shared/cloth'
+import { join } from '../shared/join'
 import { drawMark, MARK_HEIGHT, MARK_WIDTH } from '../shared/mark'
 import { clamp } from '../shared/math'
 import { bow, CHROME, face, markHoles, metal, plate, printPhoto, roundRect, trash } from '../shared/metal'
@@ -277,6 +278,8 @@ export class Card {
     this.addPlates()
     this.addScrews()
     this.addHook()
+    join(this.body)
+    join(this.cap)
     this.makeStrap()
     const narrow = this.stage.width < 600
     this.strapShadow = new StrapShadow(
@@ -287,10 +290,6 @@ export class Card {
     )
     this.shadow = new CardShadow({ w, h, r, strength: 0.8 })
     scene.add(this.strap.mesh, this.strapShadow.mesh, this.shadow.mesh, this.body, this.cap)
-    for (const group of [this.body, this.cap])
-      group.traverse((part) => {
-        if (part instanceof Mesh) part.castShadow = part.receiveShadow = true
-      })
     const view = this.light.shadow.camera
     const reach = h * 0.72
     view.left = view.bottom = -reach
@@ -320,19 +319,24 @@ export class Card {
     }
     const bevel = Math.min(1.7, t * 0.46)
     const z = core / 2 + t / 2
-    const dark = new MeshStandardMaterial({ color: '#0b0b0b', roughness: 0.7, metalness: 0, envMapIntensity: 0.4 })
+    // three.js draws in the order in which materials are made. What lies in front comes first, so the graphics card
+    // does not calculate what is hidden behind it.
+    const el = printed((c) => this.printElSide(c))
+    const portrait = printed((c) => this.printPortraitSide(c))
+    const edge = metal(CHROME.edge, CHROME.edgeRough)
     // what you see through the cut-out mark
     const ground = new MeshStandardMaterial({ color: '#1f1f1e', roughness: 0.62, metalness: 0, envMapIntensity: 0.55 })
+    const dark = new MeshStandardMaterial({ color: '#0b0b0b', roughness: 0.7, metalness: 0, envMapIntensity: 0.4 })
     const markWidth = w - 2 * this.margin
     const mark = { top: h * 0.235, height: (markWidth * MARK_HEIGHT) / MARK_WIDTH }
     const elPlate = new Mesh(
       plate({ w, h, r, depth: t, bevel, holes: markHoles(-w / 2 + this.margin, h / 2 - mark.top, markWidth), seg: 14 }),
-      [printed((c) => this.printElSide(c)), dark, metal(CHROME.edge, CHROME.edgeRough)],
+      [el, dark, edge],
     )
     elPlate.position.z = z
     const portraitPlate = new Mesh(
       plate({ w, h, r, depth: t, bevel, seg: 14 }),
-      [printed((c) => this.printPortraitSide(c)), dark, metal(CHROME.edge, CHROME.edgeRough)],
+      [portrait, dark, edge],
     )
     portraitPlate.position.z = -z
     portraitPlate.rotation.y = Math.PI
@@ -347,11 +351,14 @@ export class Card {
     const { w, h, t, core } = this.size
     const q = w * 0.062
     const z = core / 2 + t - 0.2
+    const steel = metal('#dfe0e0', 0.2)
+    const black = new MeshBasicMaterial({ color: '#070707' })
     for (const x of [-w / 2 + q, w / 2 - q])
-      for (const y of [-h / 2 + q, h / 2 - q]) this.body.add(this.screw(x, y, z), this.screw(x, y, -z))
+      for (const y of [-h / 2 + q, h / 2 - q])
+        for (const side of [z, -z]) this.body.add(this.screw(x, y, side, steel, black))
   }
 
-  private screw(x: number, y: number, z: number): Group {
+  private screw(x: number, y: number, z: number, steel: Material, black: Material): Group {
     const r = this.size.w * 0.024
     const shape = new Shape()
     shape.absarc(0, 0, r, 0, Math.PI * 2)
@@ -368,9 +375,9 @@ export class Card {
         depth: r * 0.16, bevelEnabled: true, bevelSize: b, bevelThickness: b, bevelOffset: -b, bevelSegments: 3,
         curveSegments: 20,
       }),
-      metal('#dfe0e0', 0.2),
+      steel,
     )
-    const hole = new Mesh(new CircleGeometry(r * 0.55, 6), new MeshBasicMaterial({ color: '#070707' }))
+    const hole = new Mesh(new CircleGeometry(r * 0.55, 6), black)
     hole.position.z = 0.1
     const screw = new Group()
     screw.add(head, hole)
@@ -383,13 +390,13 @@ export class Card {
   private addHook() {
     const { w, h, core, strap } = this.size
     const soft = metal('#b9bbbb', 0.3)
-    const bright = () => metal('#d6d8d8', 0.16)
+    const bright = metal('#d6d8d8', 0.16)
     const lw = w * 0.19
     const lh = w * 0.08
     const slot = roundRect(new Path(), -lw * 0.31, -lh * 0.1, lw * 0.62, lh * 0.34, lh * 0.17)
     const lug = new Mesh(
       bow(plate({ w: lw, h: lh, r: lh * 0.36, depth: core + 1.4, bevel: 1.1, holes: [slot], seg: 10 }), lw, lh, 0.5, 1.6),
-      [soft, soft, bright()],
+      [soft, soft, bright],
     )
     lug.position.y = h / 2 + lh * 0.3
     const rh = w * 0.15
@@ -403,7 +410,7 @@ export class Card {
     const fh = w * 0.1
     const ferrule = new Mesh(
       bow(plate({ w: strap + 7, h: fh, r: 3, depth: w * 0.042, bevel: 1.6, seg: 8 }), strap, fh, 0.7, 1.9),
-      [soft, soft, bright()],
+      [soft, soft, bright],
     )
     ferrule.position.y = w * 0.046
     this.cap.add(post, ferrule)
