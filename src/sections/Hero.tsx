@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import {
+  useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject,
+} from 'react'
 import { site } from '../content'
 import { afterDraw } from '../engine/loop'
 import type { SceneEvent, ScenePointer } from '../engine/scene'
 import { onScroll, placeIn } from '../engine/scroll'
-import { useSteadyHeight } from '../engine/steadyHeight'
+import { useSupport } from '../engine/support'
 import { useScene } from '../engine/useScene'
-import type { HeroData } from '../scenes/hero/data'
+import type { HeroData, Him } from '../scenes/hero/data'
 import suitUrl from '../scenes/hero/img/suit.webp'
-import { Menu } from '../ui/Menu'
 import css from './Hero.module.css'
 
 const with3D = () => import('../scenes/hero/index').then((m) => m.makeHero)
@@ -18,19 +19,32 @@ const ARROWS: Record<string, [x: number, y: number]> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 }
-/** how the words at the bottom go when the camera starts to move: gone at 8 per cent of the way */
-const wordsLeft = (place: number) => {
-  const t = Math.min(1, Math.max(0, (place - 0.01) / 0.07))
+/** how much of something is left on the way from one place to another */
+const left = (from: number, to: number, place: number) => {
+  const t = Math.min(1, Math.max(0, (place - from) / (to - from)))
   return 1 - t * t * (3 - 2 * t)
 }
+/** the words at the bottom go as soon as the camera moves, and at the end the whole hero gives way to About */
+const wordsLeft = (place: number) => left(0.01, 0.08, place)
+const LEAVES = 0.91
+const heroLeft = (place: number) => left(LEAVES, 1, place)
 
 /** Without JavaScript nothing draws the name, so the heading shows it. */
 const NO_SCRIPT = `#name{position:absolute;z-index:1;left:4cqw;top:50%;width:auto;height:auto;clip-path:none;overflow:visible;transform:translateY(-60%);font:400 clamp(2.5rem,10.5cqw,11rem)/1 Boldonse,DM,sans-serif;text-transform:uppercase;letter-spacing:0}#card,#how{display:none}`
 
-export function Hero() {
+interface Props {
+  /** the lower edge of the menu, in pixels */
+  menu: () => number
+  /** his place in About */
+  him: () => Him
+  crossed: RefObject<boolean>
+  /** the hero can be seen, so other things may be loaded now */
+  onStart: () => void
+}
+
+export function Hero({ menu, him, crossed, onStart }: Props) {
   const section = useRef<HTMLElement>(null)
   const stage = useRef<HTMLDivElement>(null)
-  const frame = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const foot = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLButtonElement>(null)
@@ -43,26 +57,25 @@ export function Hero() {
       elSide: site.card.elSide,
       portraitSide: site.card.portraitSide,
       room() {
-        const top = stage.current?.getBoundingClientRect().top ?? 0
-        const bar = stage.current?.querySelector('header')?.getBoundingClientRect().bottom ?? top
         // Always with the line "turn the card", also while it is not shown. So the card never changes its size.
         const line = foot.current?.querySelector<HTMLElement>('#how')
         const display = line?.style.display ?? ''
         if (line) line.style.display = ''
         const height = foot.current?.offsetHeight ?? 0
         if (line) line.style.display = display
-        return { bar: bar - top, foot: height }
+        return { bar: menu(), foot: height }
       },
-      tall: () => stage.current?.offsetHeight ?? 0,
+      him,
+      crossed: () => crossed.current,
     }),
-    [],
+    [menu, him, crossed],
   )
   const onEvent = useCallback((e: SceneEvent) => {
     if (e.type === 'select' && e.id) setSide(e.id)
   }, [])
   const { scene, shown, progress } = useScene<HeroData>({ section, host, data, with3D, standing, onEvent })
   const active = shown === '3d' && side !== 'none'
-  useSteadyHeight(section, frame)
+  const { calm } = useSupport()
 
   useEffect(
     () =>
@@ -73,14 +86,21 @@ export function Hero() {
         const place = placeIn(box.top, box.height, stageHeight)
         progress(place)
         section.current?.classList.toggle(css.light, place > 0.5)
-        const left = wordsLeft(place)
+        // Name and role stay in the page for a screen reader, so the section itself is never hidden.
+        // With reduced motion it does not follow the scrolling, it goes by itself.
+        const hero = calm ? Number(place < LEAVES) : heroLeft(place)
+        const before = Number(section.current?.style.opacity || 1)
+        if (section.current) section.current.style.opacity = hero < 1 ? String(hero) : ''
+        if (calm && hero !== before) section.current?.animate([{ opacity: before }, { opacity: hero }], 250)
+        section.current?.classList.toggle(css.gone, !hero)
+        const words = wordsLeft(place)
         if (foot.current) {
-          foot.current.style.opacity = String(left)
-          foot.current.style.visibility = left ? '' : 'hidden'
+          foot.current.style.opacity = String(words)
+          foot.current.style.visibility = words ? '' : 'hidden'
         }
         if (card.current) card.current.style.display = place > 0.03 ? 'none' : ''
       }),
-    [progress],
+    [progress, calm],
   )
 
   // The button lies exactly over the card, wherever it swings.
@@ -105,6 +125,7 @@ export function Hero() {
   // For the speed display: the moment when the hero can really be seen.
   useEffect(() => {
     if (shown === 'waiting') return
+    onStart()
     const seen = () => {
       stop()
       performance.mark('hero-seen')
@@ -112,7 +133,7 @@ export function Hero() {
     const stop = shown === '3d' ? afterDraw(seen) : () => {}
     if (shown === 'standing') seen()
     return stop
-  }, [shown])
+  }, [shown, onStart])
 
   const send = (kind: ScenePointer['kind'], e: PointerEvent) => {
     const box = stage.current?.getBoundingClientRect()
@@ -156,7 +177,7 @@ export function Hero() {
         }}
         onPointerLeave={(e) => send('leave', e)}
       >
-        <div ref={frame} className={css.frame}>
+        <div className={css.frame}>
           <img className={css.suit} src={suitUrl} alt="" width={1920} height={1080} fetchPriority="high" />
           <div ref={host} className={css.host} />
           <h1 id="name" className={css.name}>
@@ -167,7 +188,6 @@ export function Hero() {
           <noscript>
             <style>{NO_SCRIPT}</style>
           </noscript>
-          <Menu className={css.menu} />
           <button
             id="card"
             ref={card}

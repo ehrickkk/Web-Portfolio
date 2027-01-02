@@ -59,17 +59,18 @@
     "turnBack": "turn it back"
   },
   "about": {
-    "heading": "A good fit starts with listening.",
-    "intro": "I'm Eric. I start by asking how you work, and what slows you down.",
+    "heading": "A good fit starts\nwith listening.",
+    "intro": "I'm Eric. I start by asking how you work,\nand what slows you down.",
     "study": [
       "Computer Science, University of Makati",
       "Class of 2027"
     ],
     "studyShort": "Computer Science, University of Makati, class of 2027",
+    "photo": "Eric Lor in a black suit with his arms crossed. A metal ID card hangs on his chest.",
     "steps": [
       {
         "word": "PLAN",
-        "text": "I map how everything works together before I start.",
+        "text": "I map how everything works\ntogether before I start.",
         "short": "I map how it works together."
       },
       {
@@ -79,12 +80,12 @@
       },
       {
         "word": "BUILD",
-        "text": "Web and mobile apps, from the screen to the database.",
+        "text": "Web and mobile apps,\nfrom the screen to the database.",
         "short": "From screen to database."
       },
       {
         "word": "TEST",
-        "text": "I try to break it before anyone else can.",
+        "text": "I try to break it\nbefore anyone else can.",
         "short": "I try to break it first."
       }
     ]

@@ -1,45 +1,29 @@
 import { clamp, mix, ramp } from '../shared/math'
+import type { HeroData, Him } from './data'
 import type { PinsCamera } from './pins'
 import type { Plan } from './plan'
 import type { FlatWord } from './words'
+
+/** With reduced motion nothing moves. At this place the hero fades away by itself, so the visitor cannot stop in the middle. */
+export const HALF = 0.5
+const FADE = 250
 
 /** The photo of About: where things are in it, in pixels of the photo at size 1. */
 const PHOTO = {
   width: 840,
   height: 1344,
   /** middle of his head */
-  head: 378,
+  head: 420,
   /** the ID card on his chest */
-  card: { x: 378.7, y: 730.6, width: 97.2 },
-  /** the photo starts left of his place */
-  left: 42,
+  card: { x: 420.7, y: 730.6, width: 97.2 },
 } as const
-
-/**
- * Where he stands in About. The same numbers as in the About section. H is the height of the window without the bars of
- * a phone: they are gone when the visitor arrives there, and he must reach the lower edge.
- */
-function placeInAbout({ width: W }: Plan, H: number) {
-  const narrow = W <= 820
-  const short = H < 560 && W > 560
-  const phone = narrow && !short
-  const size = phone ? 0.505 * Math.min(1, H / 844) : 0.735 * Math.min(H / 832, W / 1440)
-  const middle = phone ? W / 2 : (W * 742) / 1440
-  const top = phone ? 246 : (74 * H) / 832
-  return {
-    size,
-    phone,
-    x: middle - PHOTO.head * size,
-    y: phone ? top - 125 * size : Math.max(top - 125 * size, H - 1342 * size),
-  }
-}
 
 /** All layers of the hero, from back to front. */
 export interface Layers {
   /** cream page with the photo of About */
   page: HTMLElement
   first: HTMLImageElement
-  last: HTMLImageElement
+  crossed: HTMLImageElement
   suit: HTMLElement
   /** the strip behind the bars of a phone, dark like the suit */
   below: HTMLElement
@@ -55,43 +39,31 @@ export interface Layers {
  * Only positions, sizes and opacity change here, so nothing is drawn again. 0 is the hero, 1 is About.
  */
 export class Camera {
-  private seen = false
   place = 0
-  private tallest = 0
+  private him: Him | null = null
   private plan: Plan | null = null
   private readonly layers: Layers
   private readonly calm: boolean
-  private readonly tall: () => number
+  private readonly data: HeroData
+  private readonly faded = new Map<HTMLElement, number>()
 
-  /** tall: the height of the window without the bars of a phone */
-  constructor(layers: Layers, calm: boolean, tall: () => number) {
+  constructor(layers: Layers, calm: boolean, data: HeroData) {
     this.layers = layers
     this.calm = calm
-    this.tall = tall
-  }
-
-  /** About has been seen: coming back, his arms are crossed. The photo for it is loaded only now. Used from step 3 on. */
-  set folded(seen: boolean) {
-    this.seen = seen
-    const { last } = this.layers
-    if (seen && last.dataset.src) {
-      last.src = last.dataset.src
-      delete last.dataset.src
-    }
+    this.data = data
   }
 
   /**
-   * left: where the two words begin now. Gives back what the pins need. scrolled: only then the bars of a phone can have
-   * changed. They come and go inside some apps, and on the way he only grows with them.
+   * left: where the two words begin now. Gives back what the pins need. scrolled: only then his place in About can have
+   * changed. To measure it for every picture would cost a slow phone time.
    */
   move(place: number, plan: Plan, left: [number, number], scrolled = true): PinsCamera {
-    this.place = place
     const { layers, calm } = this
-    const away = place > 0.001
-    if (!away || plan !== this.plan) this.tallest = 0 // at the start, and in a new window
+    const about = scrolled || !this.him || plan !== this.plan ? this.data.him() : this.him
+    this.place = place
+    this.him = about
     this.plan = plan
-    if (scrolled || !this.tallest) this.tallest = Math.max(this.tallest, this.tall(), plan.height)
-    const about = placeInAbout(plan, this.tallest)
+    const away = place > 0.001
     const s = about.size
 
     // The ID card is the fixed point: from its place in the hero to its place on his chest.
@@ -105,22 +77,22 @@ export class Camera {
     const y = chest[1] + (cy - chest[1]) * f
 
     this.movePhoto(x, y, s, zoom)
-    layers.last.style.opacity = this.seen ? String(calm ? 1 : ramp(0.73, 0.8, place)) : '0'
+    this.crossArms(place)
     const gray = calm ? 0 : 1 - ramp(0.5, 0.88, place)
     layers.page.style.filter = away && gray ? `grayscale(${gray.toFixed(3)})` : '' // the first colour is his face
 
     // Suit, card and strap get smaller with the camera, and give way to the same things in the photo.
-    const fade = calm ? ramp(0.35, 0.65, place) : 0
+    const fade = calm && place >= HALF ? 1 : 0
     const size = zoom / start
     layers.card.style.transform = calm ? '' : `translate(${x - cx * size}px,${y - cy * size}px) scale(${size})`
     const suit = calm ? 1 - fade : 1 - ramp(0.01, 0.09, place)
-    show(layers.suit, suit)
-    show(layers.below, suit)
-    show(layers.card, calm ? 1 - fade : 1 - ramp(0.3, 0.42, place))
+    this.show(layers.suit, suit)
+    this.show(layers.below, suit)
+    this.show(layers.card, calm ? 1 - fade : 1 - ramp(0.3, 0.42, place))
 
     const names = this.names(place, plan, about, left)
     this.moveFlat(names, plan, away, fade)
-    if (layers.pins) layers.pins.style.opacity = String(1 - fade)
+    if (layers.pins) this.show(layers.pins, 1 - fade)
     const { upright } = plan
     return {
       eric: names.eric,
@@ -132,18 +104,42 @@ export class Camera {
   }
 
   private movePhoto(x: number, y: number, s: number, zoom: number) {
-    for (const photo of [this.layers.first, this.layers.last]) {
+    for (const photo of [this.layers.first, this.layers.crossed]) {
       photo.style.width = `${PHOTO.width * s}px`
       photo.style.height = `${PHOTO.height * s}px`
-      const left = x - (PHOTO.card.x + PHOTO.left) * s * zoom
-      photo.style.transform = `translate(${left}px,${y - PHOTO.card.y * s * zoom}px) scale(${zoom})`
+      photo.style.transform = `translate(${x - PHOTO.card.x * s * zoom}px,${y - PHOTO.card.y * s * zoom}px) scale(${zoom})`
     }
   }
 
+  /** About has been seen: coming back, his arms are still crossed. The photo for it is loaded only then. */
+  private crossArms(place: number) {
+    const { first, crossed } = this.layers
+    const seen = this.data.crossed()
+    if (seen && place > 0.001 && crossed.dataset.src) {
+      crossed.src = crossed.dataset.src
+      delete crossed.dataset.src
+    }
+    crossed.style.opacity = seen ? String(this.calm ? 1 : ramp(0.73, 0.8, place)) : '0'
+    // First his body is covered completely, then the hanging hands go. Otherwise the page would shine through his suit.
+    first.style.opacity = seen ? String(this.calm ? 0 : 1 - ramp(0.8, 0.85, place)) : ''
+  }
+
+  /** With reduced motion a layer does not follow the scrolling. It fades in a quarter of a second. */
+  private show(element: HTMLElement, opacity: number) {
+    const before = this.faded.get(element) ?? opacity
+    this.faded.set(element, opacity)
+    element.style.opacity = String(opacity)
+    element.style.visibility = opacity ? '' : 'hidden'
+    if (!this.calm || before === opacity) return
+    const state = (o: number) => ({ opacity: o, visibility: o ? 'visible' : 'hidden' })
+    element.animate([state(before), state(opacity)], FADE)
+  }
+
   /** The cut name becomes complete and stands beside his head. Then it goes. */
-  private names(place: number, plan: Plan, about: ReturnType<typeof placeInAbout>, left: [number, number]) {
+  private names(place: number, plan: Plan, about: Him, left: [number, number]) {
     const { width: W, height: H, cap, top, words } = plan
-    const { phone, size: s } = about
+    const { size: s } = about
+    const phone = W <= 820 && !(H < 560 && W > 560)
     const half = 100 * s // half of his head, with some air
     const head = about.x + PHOTO.head * s
     const margin = phone ? 22 : 58
@@ -190,9 +186,4 @@ export class Camera {
       over.opacity = String(clamp(copy - fade))
     })
   }
-}
-
-function show(element: HTMLElement, opacity: number) {
-  element.style.opacity = String(opacity)
-  element.style.visibility = opacity ? '' : 'hidden'
 }

@@ -311,7 +311,7 @@ test.describe('without 3D', () => {
     await page.goto('/')
     expect(await shown(page)).toBe('standing')
     await expect(page.locator('[data-scene] canvas')).toHaveCount(0)
-    await expect(page.locator('[data-scene] svg path[d^="M"]')).toHaveCount(5) // EL mark, two words, and their two copies
+    await expect(page.locator('[data-scene] svg path[d^="M"]')).toHaveCount(4) // two words, and their two copies
     await expect(card(page)).toBeHidden()
     await expect(page.locator('#how')).toBeHidden()
     await expect(page.getByText('Software should fit like a good suit.')).toBeVisible()
@@ -608,7 +608,7 @@ test.describe('with movement', () => {
     const ms = (name: string) => Number(rows.find((l) => l.startsWith(name))!.slice(21, 27))
     expect(ms('nothing drawn')).toBeLessThan(ms('sharp again') + 1)
     expect(await table.evaluate((t) => t.scrollWidth <= t.clientWidth)).toBe(true)
-    expect(await page.locator('header').first().evaluate((h) => getComputedStyle(h).mixBlendMode)).toBe('difference')
+    expect(await page.locator(':has(> header)').first().evaluate((h) => getComputedStyle(h).mixBlendMode)).toBe('difference')
     expect(bad).toEqual([])
   })
 

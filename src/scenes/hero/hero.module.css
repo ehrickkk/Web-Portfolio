@@ -42,10 +42,6 @@
   max-width: none;
   transform-origin: 0 0;
   will-change: transform;
-  -webkit-mask-image: linear-gradient(90deg, #0000, #000 3%, #000 97%, #0000), linear-gradient(#0000, #000 3%);
-  mask-image: linear-gradient(90deg, #0000, #000 3%, #000 97%, #0000), linear-gradient(#0000, #000 3%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
 }
 /* what the suit does not cover, when the bars of a phone are gone */
 .below {

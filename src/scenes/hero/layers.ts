@@ -1,5 +1,5 @@
 import first from './img/about-first.webp'
-import last from './img/about-last.webp'
+import crossed from './img/about-crossed.webp'
 import css from './hero.module.css'
 import type { Layers } from './camera'
 import { flatWord, type FlatWord } from './words'
@@ -26,7 +26,7 @@ export interface HeroLayers extends Layers {
   show(softly?: boolean): void
 }
 
-/** The page of About behind the suit. The second photo is only loaded when About has been seen. */
+/** The page of About behind the suit. The photo with crossed arms is only loaded when About has been seen. */
 function makePage(root: HTMLElement) {
   const page = box(root, css.page)
   const photo = (src: string, soon: boolean) => {
@@ -38,7 +38,7 @@ function makePage(root: HTMLElement) {
     page.append(image)
     return image
   }
-  return { page, first: photo(first, true), last: photo(last, false) }
+  return { page, first: photo(first, true), crossed: photo(crossed, false) }
 }
 
 const makeRoot = (host: HTMLElement) => {

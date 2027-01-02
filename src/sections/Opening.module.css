@@ -1,0 +1,84 @@
+/*
+ * On phones the window has two heights: with the bars of the browser (--h) and without them (--tall). Everything is laid
+ * out for the first one, so nothing hides behind a bar. The stages have the second one, and he reaches its lower edge, so
+ * no strip of another colour shows below when the bars go away.
+ */
+.run {
+  --h: 100vh;
+  --tall: 100vh;
+  /* About is already in its place while the last bit of the hero fades away */
+  --over: calc(var(--h) * 0.14);
+  position: relative;
+  isolation: isolate;
+  background: #f5f3eb;
+}
+@supports (height: 100svh) {
+  .run {
+    --h: 100svh;
+    --tall: 100lvh;
+  }
+}
+.tall {
+  position: absolute;
+  width: 0;
+  height: var(--tall);
+  min-height: 300px;
+  visibility: hidden;
+}
+/* One menu for hero and About. Its colour turns with what lies below: readable on the suit and on the cream page. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  height: var(--h);
+  min-height: 300px;
+  /* It leaves together with the stage of About, which is as high as --tall. The hero begins at the same place. */
+  margin-bottom: calc(max(var(--tall), 300px) - max(var(--h), 300px));
+  container-type: size;
+  color: #f5f3eb;
+  mix-blend-mode: difference;
+  pointer-events: none;
+}
+.bar + .tall + section {
+  margin-top: calc(-1 * max(var(--tall), 300px));
+}
+.bar > .menu {
+  position: absolute;
+  left: 58px;
+  right: 58px;
+  top: 34px;
+  padding: 0;
+  pointer-events: auto;
+}
+@container (max-width: 820px) {
+  .bar > .menu {
+    left: 22px;
+    right: 22px;
+    top: 14px;
+    gap: 18px;
+  }
+  .menu nav {
+    gap: 18px;
+    font-size: 15px;
+  }
+  .menu nav a:first-child {
+    display: none;
+  }
+}
+@container (max-height: 559px) and (min-width: 561px) {
+  .bar > .menu {
+    top: 14px;
+  }
+}
+/* A very small window, or very large text: About is a simple page there, and the menu must not lie on its words. */
+@media (max-height: 16.99em), (max-width: 18.74em), (max-width: 35em) and (max-height: 29.99em) {
+  .bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    margin: 0;
+  }
+  .bar + .tall + section {
+    margin-top: 0;
+  }
+}

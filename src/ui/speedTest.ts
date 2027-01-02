@@ -21,7 +21,7 @@ const TRIES: Try[] = [
   { name: 'sharp, no name', set: { ...SHARP, pins: false } },
   { name: 'sharp, no card', set: { ...SHARP, card: false } },
   { name: 'nothing drawn', set: { ...SHARP, suit: false, pins: false, card: false } },
-  { name: 'sharp, plain menu', set: SHARP, css: 'header { mix-blend-mode: normal !important }' },
+  { name: 'sharp, plain menu', set: SHARP, css: ':has(> header) { mix-blend-mode: normal !important }' },
   { name: 'sharp, no page below', set: SHARP, css: '[data-scene] [class*=page] { display: none !important }' },
   { name: 'sharp again', set: SHARP },
 ]

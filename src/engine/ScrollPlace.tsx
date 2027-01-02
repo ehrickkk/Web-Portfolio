@@ -1,5 +1,6 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLocation, useNavigationType } from 'react-router-dom'
+import { useBeforePaint } from './beforePaint'
 import { entryId, partOf, readPlaces, writePlaces, type Place } from './places'
 import { onScroll } from './scroll'
 
@@ -19,9 +20,6 @@ function isJump(part: HTMLElement | null): boolean {
   const end = document.documentElement.scrollHeight - window.innerHeight
   return Math.abs(window.scrollY - Math.min(part.getBoundingClientRect().top + window.scrollY, end)) <= 2
 }
-
-/** Nothing is measured while the page is built, and React warns about layout effects there. */
-const useBeforePaint = typeof window === 'undefined' ? useEffect : useLayoutEffect
 
 /**
  * Where a page starts: Back and Forward go to the old place, an address with #part goes to that part,

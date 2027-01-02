@@ -8,7 +8,7 @@ import { Words } from './words'
 /** The hero without 3D: the same picture, standing still. The camera move works here too. */
 export const makeStandingHero: MakeScene<HeroData> = async (host, { data, calm, place }) => {
   const { layers, flatCard } = layersStanding(host)
-  const camera = new Camera(layers, calm, data.tall)
+  const camera = new Camera(layers, calm, data)
   camera.place = place
   let plan: Plan | null = null
   let words: Words | null = null

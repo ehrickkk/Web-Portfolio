@@ -46,7 +46,7 @@ test.describe('without JavaScript', () => {
     await page.goto('/')
     const text = ((await page.locator('#root').textContent()) ?? '').replace(/\s+/g, ' ')
     const site = json<Record<string, unknown>>('site')
-    const about = { ...(site.about as object), studyShort: '', steps: (site.about as { steps: { text: string }[] }).steps.map((s) => s.text) }
+    const about = { ...(site.about as object), studyShort: '', photo: '', steps: (site.about as { steps: { text: string }[] }).steps.map((s) => s.text) }
     const scroll = json<{ title: string; line: string; meta: string; steps: unknown; scroll?: unknown }[]>('projects').filter((p) => p.scroll)
     const hero = site.hero as { line: string; small: string }
     expect(scroll).toHaveLength(3)
@@ -58,7 +58,7 @@ test.describe('without JavaScript', () => {
       ...wordsOf((json('skills') as { index: unknown }).index),
       ...(json('skills') as { keys: { line: string }[] }).keys.map((k) => k.line),
     ].filter(Boolean) as string[]
-    expect(wanted.filter((w) => !text.includes(w))).toEqual([])
+    expect(wanted.filter((w) => !text.includes(w.replace(/\s+/g, ' ')))).toEqual([])
   })
 
   test('every project page has its complete text', async ({ page }) => {
@@ -227,9 +227,11 @@ for (const [width, height] of [[1920, 1080], [1464, 642], [1440, 900], [1024, 76
     await page.setViewportSize({ width, height })
     for (const address of ['/', '/projects', '/projects/seated', '/nothing']) {
       await page.goto(address)
+      // Pictures may be larger than their stage, which cuts them. Words may not.
       const over = await page.evaluate(() =>
         [...document.querySelectorAll('body *')]
-          .filter((e) => !e.closest('#pic') && e.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
+          .filter((e) => !['IMG', 'VIDEO', 'CANVAS'].includes(e.tagName) && !e.closest('svg') && e.textContent?.trim())
+          .filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1)
           .map((e) => e.outerHTML.slice(0, 80)),
       )
       expect(over, address).toEqual([])

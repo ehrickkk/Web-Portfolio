@@ -5,6 +5,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). The new site w
 
 ## [Unreleased]
 
+### Step 3: About
+
+Added
+- About in the approved look (`src/sections/About.tsx`). A film of 4.8 seconds plays once when the visitor arrives: he closes his jacket and crosses his arms. Then straight lines go from him to the words, and a photo takes the place of the film.
+- Hero and About are one movement now (`src/sections/Opening.tsx`). The camera moves back from the ID card and ends exactly where he stands in About. Both share one menu, which leaves together with About.
+- On the way back to the hero his arms stay crossed, and let go when the camera comes near.
+- The film is loaded only after the hero can be seen. Phones get a small one (0.6 MB). It is left out with reduced motion, with a data saver, and for a visitor who begins in the middle of the page or comes back from another page. If it cannot play, the photo and all words come after a moment.
+- On a phone held sideways the four words stand at his side. In the preview they were missing there.
+- A visitor who turns the phone or changes the size of the window stays at the same place in hero and About (`src/engine/steadyHeight.ts`).
+
+Changed
+- He always reaches the lower edge of the window. In the preview his legs ended above it in high windows, for example on a tablet.
+- Large tablets held upright have the layout of a phone. In the preview the upper half of the window was empty there.
+- With reduced motion the hero fades to About by itself in a quarter of a second. It does not follow the scrolling any more, so nobody stops in the middle of the change.
+- Line breaks in the texts of About are part of `content/site.json`. The photo has a description there too.
+
 ### Step 2: hero
 
 Added
@@ -12,7 +28,7 @@ Added
 - Shared 3D tools for the later sections: metal, cloth, studio light, EL mark (`src/scenes/shared`).
 - One drawing loop that sleeps when nothing moves (`src/engine/loop.ts`), and the part that starts, pauses and removes scenes (`src/engine/useScene.ts`).
 - A standing picture for browsers without 3D. It also takes over if the graphics fail, and the 3D gets one new try.
-- A rough trial of the camera move to About. Step 3 finishes it.
+- The camera move to About, as a rough trial.
 - A speed display for tests on a real phone: add `?speed` to the address. With `?speed=test` the phone finds out by itself which part of the hero costs how much. Both go away in step 9.
 
 Changed

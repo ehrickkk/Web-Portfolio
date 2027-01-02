@@ -1,7 +1,6 @@
-import { About } from '../sections/About'
 import { Contact } from '../sections/Contact'
 import { Experience } from '../sections/Experience'
-import { Hero } from '../sections/Hero'
+import { Opening } from '../sections/Opening'
 import { Projects } from '../sections/Projects'
 import { Skills } from '../sections/Skills'
 import { plain } from '../ui/plainStyles'
@@ -9,10 +8,9 @@ import { plain } from '../ui/plainStyles'
 export function Home() {
   return (
     <main>
-      <Hero />
+      <Opening />
       <div className={plain.page}>
         <div className={plain.main}>
-          <About />
           <Projects />
           <Experience />
           <Skills />

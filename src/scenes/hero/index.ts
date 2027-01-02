@@ -3,7 +3,7 @@ import type { MakeScene, Scene, ScenePointer } from '../../engine/scene'
 import { trial } from '../../engine/trial'
 import { pause } from '../shared/canvas'
 import { clamp } from '../shared/math'
-import { Camera } from './camera'
+import { Camera, HALF } from './camera'
 import { Card, type Side } from './card'
 import type { HeroData } from './data'
 import { layersWith3D, setUpright } from './layers'
@@ -23,8 +23,8 @@ const TAP = 8
 /** what the arrow keys do to the card */
 const PUSH = { side: 5200, up: 6500, down: 3000 }
 
-/** With reduced motion nothing moves with the camera. The hero only fades, and is gone at this place. */
-const FADED = 0.66
+/** With reduced motion nothing moves with the camera. The hero fades away at HALF, and from here on it is not drawn. */
+const FADED = HALF + 0.1
 
 class Hero implements Scene<HeroData> {
   private readonly loop = drawLoop((seconds, took) => this.frame(seconds, took))
@@ -65,7 +65,7 @@ class Hero implements Scene<HeroData> {
     this.plan = plan
     this.room = data.room
     this.calm = calm
-    this.camera = new Camera(made.layers, calm, data.tall)
+    this.camera = new Camera(made.layers, calm, data)
     this.hideCard = hideCard
     this.fitPlan(plan)
     this.progress(place)

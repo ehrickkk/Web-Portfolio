@@ -1,23 +1,18 @@
-/*
- * On phones the window has two heights: with the bars of the browser (--h) and without them (--tall). The hero is laid
- * out for the first one, so nothing hides behind a bar. Its stage has the second one, so no strip of another colour shows
- * below it when the bars go away.
- */
+/* The heights --h and --tall come from Opening.module.css. */
 .run {
-  --h: 100vh;
-  --tall: 100vh;
+  position: relative;
+  z-index: 2;
   height: calc(var(--h) * 1.35 + var(--tall));
   color: #f5f3eb;
+  /* When the hero is gone it still lies over About. It must not catch the pointer there. */
+  pointer-events: none;
 }
-@supports (height: 100svh) {
-  .run {
-    --h: 100svh;
-    --tall: 100lvh;
-  }
-}
-/* If a browser shows even more than --tall: the strip below the stage has the colour of the page above it. */
-.run.light {
+/* Not drawn yet, for example when the visitor comes back from far below: the cream page, not the dark suit. */
+.run.light .stage {
   background: #f5f3eb;
+}
+.run.light .suit {
+  visibility: hidden;
 }
 .stage {
   position: sticky;
@@ -27,6 +22,10 @@
   min-height: 300px;
   overflow: clip;
   background: #101110;
+  pointer-events: auto;
+}
+.run.gone .stage {
+  pointer-events: none;
 }
 /* It measures itself: everything in it uses its own width, as in the approved preview. */
 .frame {
@@ -58,16 +57,6 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-/* Readable on the suit and on the cream page */
-.frame > .menu {
-  position: absolute;
-  z-index: 6;
-  left: 58px;
-  right: 58px;
-  top: 34px;
-  padding: 0;
-  mix-blend-mode: difference;
 }
 .card {
   position: absolute;
@@ -133,26 +122,6 @@
 @container (max-width: 56.25em) {
   .foot {
     grid-template-columns: 1fr auto;
-  }
-}
-@container (max-width: 820px) {
-  .frame > .menu {
-    left: 22px;
-    right: 22px;
-    top: 14px;
-    gap: 18px;
-  }
-  .menu nav {
-    gap: 18px;
-    font-size: 15px;
-  }
-  .menu nav a:first-child {
-    display: none;
-  }
-}
-@container (max-height: 559px) and (min-width: 561px) {
-  .frame > .menu {
-    top: 14px;
   }
 }
 @container (max-height: 560px) and (min-aspect-ratio: 9/10) {

@@ -65,11 +65,13 @@ export const siteSchema = z.strictObject({
     turn: text(24),
     turnBack: text(24),
   }),
+  // A new line in a text of About (\n) is where the line ends on a large window.
   about: z.strictObject({
     heading: text(60),
     intro: text(120),
     study: pair,
     studyShort: text(80),
+    photo: text(160),
     steps: z
       .array(z.strictObject({ word: z.enum(['PLAN', 'DESIGN', 'BUILD', 'TEST']), text: text(80), short: text(40) }))
       .length(4),
