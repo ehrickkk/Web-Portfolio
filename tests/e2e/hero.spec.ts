@@ -269,11 +269,20 @@ test.describe('standing still (reduced motion)', () => {
     await page.mouse.down()
     await page.mouse.move(home.x + 90, home.y, { steps: 4 })
     await expect.poll(async () => (await middleOf(page)).x - home.x, { timeout: 30_000 }).toBeGreaterThan(30)
-    const before = (await display(page)).drawn
+    const way = page.evaluate(async () => {
+      const button = document.getElementById('card')!
+      const seen: number[] = []
+      for (let i = 0; i < 60; i++) {
+        await new Promise(requestAnimationFrame)
+        const { left, right } = button.getBoundingClientRect()
+        seen.push((left + right) / 2)
+      }
+      return seen
+    })
     await page.mouse.up()
+    expect(Math.min(...(await way)) - home.x, 'it does not swing to the other side').toBeGreaterThan(-1)
     await rest(page)
     expect(Math.abs((await middleOf(page)).x - home.x)).toBeLessThan(1)
-    expect((await display(page)).drawn - before, 'no swinging').toBeLessThan(80)
 
     if (browserName !== 'chromium') return
     await page.addStyleTag({ content: '#speed { display: none !important }' })
@@ -381,19 +390,47 @@ test.describe('if something goes wrong', () => {
   test('a new window size at the end of the camera move: his photo stands where it stands after a fresh start', async ({ page }) => {
     const photo = () => page.locator('[data-scene] img[src*="about-first"]').boundingBox()
     for (const [from, to] of [[[390, 844], [844, 390]], [[1280, 900], [1280, 560]]] as const) {
+      await page.setViewportSize({ width: to[0], height: to[1] })
+      await page.goto('/')
+      await shown(page)
+      await camera(page, 1)
+      await page.waitForTimeout(600)
+      const fresh = await photo()
       await page.setViewportSize({ width: from[0], height: from[1] })
       await page.goto('/')
       await shown(page)
       await camera(page, 1)
       await page.setViewportSize({ width: to[0], height: to[1] })
-      await page.waitForTimeout(700)
-      await camera(page, 1)
-      const resized = await photo()
-      await page.goto('/')
-      await shown(page)
-      await camera(page, 1)
-      await expect.poll(photo, { message: `${from} to ${to}` }).toEqual(resized)
+      await expect
+        .poll(async () => {
+          await camera(page, 1)
+          return photo()
+        }, { message: `${from} to ${to}`, timeout: 15_000 })
+        .toEqual(fresh)
     }
+  })
+
+  test('resized further down and back in one jump: the first picture is complete', async ({ page, browserName }) => {
+    test.skip(browserName !== 'chromium', 'one browser is enough for this')
+    await page.setViewportSize({ width: 900, height: 600 })
+    await open(page)
+    await camera(page, 1)
+    await page.setViewportSize({ width: 900, height: 520 })
+    await page.waitForTimeout(900)
+    // Reads the canvases right after the page has answered the jump, and before the browser shows them.
+    const light = await page.evaluate(async () => {
+      const answered = new Promise((done) => addEventListener('scroll', () => requestAnimationFrame(done), { once: true }))
+      scrollTo(0, 0)
+      await answered
+      const small = Object.assign(document.createElement('canvas'), { width: 30, height: 20 }).getContext('2d')!
+      return [...document.querySelectorAll<HTMLCanvasElement>('[data-scene] canvas')].map((canvas) => {
+        small.clearRect(0, 0, 30, 20)
+        small.drawImage(canvas, 0, 0, 30, 20)
+        return small.getImageData(0, 0, 30, 20).data.reduce((n, v, i) => n + (i % 4 < 3 ? v : 0), 0)
+      })
+    })
+    expect(light).toHaveLength(3)
+    for (const sum of light) expect(sum).toBeGreaterThan(1000)
   })
 
   test('graphics lost while the 3D is still loading: the page stays readable, and the 3D comes with the new try', async ({ page, browserName }) => {

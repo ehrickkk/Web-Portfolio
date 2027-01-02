@@ -100,8 +100,7 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
       setLosses((n) => (e instanceof NoGraphics ? TRIES : n + 1))
       if (!(e instanceof NoGraphics)) setResting(true)
     }
-    const fit = () => {
-      const { clientWidth: w, clientHeight: h } = element
+    const fit = (w = element.clientWidth, h = element.clientHeight) => {
       const ratio = window.devicePixelRatio || 1
       const now = `${w} ${h} ${ratio}`
       if (!made || !w || !h || now === size) return
@@ -113,9 +112,11 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
         fail(e)
       }
     }
-    const observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver((entries) => {
+      // The size that was really laid out. Later, a busy device may be between two sizes, see steadyHeight.
+      const { width, height } = entries[entries.length - 1].contentRect
       clearTimeout(again)
-      again = setTimeout(fit, 120)
+      again = setTimeout(fit, 120, Math.round(width), Math.round(height))
     })
 
     const start = async () => {

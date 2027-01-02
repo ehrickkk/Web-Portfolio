@@ -119,8 +119,6 @@ class Hero implements Scene<HeroData> {
     const { card, pins, camera } = this
     const before = camera.place
     pins.camera = camera.move(place, this.plan, this.words.left)
-    // Coming back: what was not drawn so far away is drawn again, before anybody can see it.
-    for (const limit of [this.calm ? FADED : 0.1, 0.999]) if (before >= limit && place < limit) this.loop.poke()
     // Nobody sees the card any more: do not draw it.
     const visible = place < (this.calm ? FADED : 0.43) && !this.plan.card.hidden
     if (card.stage.scene.visible !== visible) {
@@ -129,6 +127,11 @@ class Hero implements Scene<HeroData> {
     }
     if (this.alive) this.cameraMoved = true
     else pins.draw(true)
+    // Coming back: what was not drawn so far away is drawn at once, before anybody can see an empty picture.
+    const back = [this.calm ? FADED : 0.1, 0.43, 0.999].some((limit) => before >= limit && place < limit)
+    if (!back) return
+    this.frame(0, 0)
+    this.loop.poke()
   }
 
   update(data: HeroData) {
