@@ -1,21 +1,23 @@
-const PICTURES = 9
-/** milliseconds for one picture: from here on it is slow, and very slow */
-const SLOW = 25
+/** so many pictures are measured before anything is decided */
+const PICTURES = 12
+/** milliseconds for one picture: from here on it does not look smooth, and here it is very slow */
+const SLOW = 21
 const VERY_SLOW = 60
-/** never less than this part of the pixels across */
-const LOWEST = 0.35
+/** how much of the pixels across, from sharp to coarse */
+const PARTS = [1, 0.7, 0.5, 0.35]
 /** seconds of rest before everything is sharp again. Changing the sharpness costs time, so not after every small pause */
 const REST = 0.7
 
 /**
  * How sharp suit, pins and card are drawn: 1 is sharp. A slow device gets fewer pixels while something moves, never a
- * stuttering card. At rest everything is always sharp. If fewer pixels do not help, the sharper picture comes back.
- * One rule for all three, because they share one graphics card.
+ * stuttering card. At rest everything is always sharp. If nothing makes it smooth, the sharpest picture stays that is
+ * nearly as fast as the fastest. One rule for all three, because they share one graphics card.
  */
 export class Pace {
-  private moving = 1
+  private level = 0
   private times: number[] = []
-  private before = { time: 0, part: 1 }
+  /** milliseconds for one picture at each level that was tried */
+  private readonly found: number[] = []
   private done = false
   private rested = REST
 
@@ -25,28 +27,30 @@ export class Pace {
       this.rested = 0
       if (took && took < 1500 && !this.done) this.measure(took)
     } else this.rested += took / 1000
-    return this.waits ? this.moving : 1
+    return this.waits ? PARTS[this.level] : 1
   }
 
   /** Something has just moved, so the sharp picture is still to come. */
   get waits(): boolean {
-    return this.rested < REST && this.moving < 1
+    return this.rested < REST && this.level > 0
   }
 
   private measure(took: number) {
     this.times.push(took)
     if (this.times.length < PICTURES) return
-    // The middle one, so a single slow picture changes nothing.
-    const time = this.times.sort((a, b) => a - b)[PICTURES >> 1]
+    // The average, because a phone shows a picture that needs 25 ms after 17 or after 33. Without the two slowest: a
+    // single slow picture changes nothing.
+    const usual = this.times.sort((a, b) => a - b).slice(0, -2)
+    const time = usual.reduce((sum, t) => sum + t, 0) / usual.length
     this.times = []
     if (time < SLOW) return
-    if (this.before.time && time > this.before.time * 0.85) {
-      this.done = true
-      this.moving = this.before.part
-    } else if (this.moving <= LOWEST) this.done = true
+    this.found[this.level] = time
+    const last = PARTS.length - 1
+    if (this.level < last) this.level = Math.min(last, this.level + (time > VERY_SLOW ? 2 : 1))
     else {
-      this.before = { time, part: this.moving }
-      this.moving = Math.max(LOWEST, this.moving * (time > VERY_SLOW ? 0.5 : 0.7))
+      const best = Math.min(...this.found.filter(Boolean))
+      this.level = this.found.findIndex((t) => t <= best * 1.1)
+      this.done = true
     }
   }
 }

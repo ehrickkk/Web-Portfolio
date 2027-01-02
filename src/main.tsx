@@ -21,4 +21,7 @@ if (root.firstElementChild) hydrateRoot(root, app)
 else createRoot(root).render(app)
 
 // Only with ?speed at the end of the address: numbers for a test on a real phone. It goes away in step 9.
-if (new URLSearchParams(window.location.search).has('speed')) void import('./ui/speed').then((m) => m.showSpeed())
+// With ?speed=test it also finds out by itself which part of the hero costs how much.
+const speed = new URLSearchParams(window.location.search).get('speed')
+if (speed === 'test') void import('./ui/speedTest').then((m) => m.testSpeed())
+else if (speed !== null) void import('./ui/speed').then((m) => m.showSpeed())

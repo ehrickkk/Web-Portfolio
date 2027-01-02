@@ -7,6 +7,8 @@ import type { Plan } from './plan'
 
 /** How many pins a letter can be high. The stem of a letter is always a whole number of pins wide, so it stays sharp. */
 const HEIGHTS = [16, 21, 26, 31, 36, 41]
+/** of a pin, in cells */
+const RADIUS = 0.47
 /** pins lower than this are not drawn */
 const LOW = 0.012
 /** Up to this width the name stays where it is when the camera moves, so only its own strip of the window is drawn. */
@@ -131,48 +133,32 @@ export class Pins {
     this.fresh = true
   }
 
-  /** One pin: a shaft and a flat dome, as rings of points. */
+  /** The outline of a pin. Its corners go from one side to the other, so the triangles lie like a ribbon. */
   private makeShape(corners: number) {
     const { gl } = this
-    /** radius, height of the head, place along the shaft, normal outwards, normal up */
-    const rings = [
-      [0.47, 0, 0, 1, 0], [0.47, -0.201, 1, 1, 0], [0.47, -0.17, 1, 0.9, 0.44],
-      [0.44, -0.07, 1, 0.56, 0.83], [0.36, -0.018, 1, 0.24, 0.97], [0, 0, 1, 0, 1],
-    ]
     const points: number[] = []
-    const index: number[] = []
-    rings.forEach(([r, head, along, out, up], j) => {
-      for (let i = 0; i < corners; i++) {
-        const a = ((i + 0.5) / corners) * Math.PI * 2
-        points.push(Math.cos(a) * r, Math.sin(a) * r, head, along, Math.cos(a) * out, Math.sin(a) * out, up)
-        if (j === rings.length - 1 || j === 1) continue
-        const p = j * corners + i
-        const q = j * corners + ((i + 1) % corners)
-        index.push(p, q, p + corners, q, q + corners, p + corners)
-      }
-    })
+    for (let i = 0; i < corners; i++) {
+      const a = ((((i >> 1) + 0.5) * (i & 1 ? -2 : 2)) / corners) * Math.PI
+      points.push(Math.cos(a) * RADIUS, Math.sin(a) * RADIUS)
+    }
     if (this.shape) {
       gl.deleteVertexArray(this.shape.vao)
       for (const b of this.shape.buffers) gl.deleteBuffer(b)
     }
     const vao = gl.createVertexArray()
-    const buffers = [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()]
+    const buffers = [gl.createBuffer(), gl.createBuffer()]
     gl.bindVertexArray(vao)
     gl.bindBuffer(gl.ARRAY_BUFFER, buffers[0])
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(points), gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
-    gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 28, 0)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[1])
     gl.enableVertexAttribArray(1)
-    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 28, 16)
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, buffers[1])
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(index), gl.STATIC_DRAW)
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffers[2])
-    gl.enableVertexAttribArray(2)
-    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, 12, 0)
-    gl.vertexAttribDivisor(2, 1)
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 12, 0)
+    gl.vertexAttribDivisor(1, 1)
     gl.bindVertexArray(null)
-    this.places = buffers[2]
-    this.shape = { vao, buffers, count: index.length }
+    this.places = buffers[1]
+    this.shape = { vao, buffers, count: corners }
   }
 
   /** The pins rise, from the middle to the sides. */
@@ -324,7 +310,7 @@ export class Pins {
     gl.uniform2f(u.eye, ...eye)
     gl.uniform3f(u.L, ...this.lamp, H * 0.5)
     gl.uniform1f(u.paper, at.dark)
-    gl.drawElementsInstanced(gl.TRIANGLES, shape.count, gl.UNSIGNED_SHORT, 0, this.up)
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, shape.count, this.up)
   }
 
   dispose() {

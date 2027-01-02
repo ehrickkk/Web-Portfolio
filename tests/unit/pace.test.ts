@@ -44,6 +44,17 @@ describe('the drawing loop', () => {
     expect(b.waiting()).toBe(0)
     expect(b.listeners.size).toBe(0)
   })
+  it('a slow phone shows fewer pictures, but everything keeps its real speed. Only a real stop is left out', () => {
+    const b = browser()
+    let time = 0
+    const loop = drawLoop((seconds) => ((time += seconds), true))
+    for (let i = 1; i <= 11; i++) b.picture(i * 60)
+    expect(time).toBeCloseTo(1 / 60 + 0.6)
+    b.picture(11 * 60 + 2000)
+    expect(time).toBeCloseTo(1 / 60 + 0.7)
+    loop.stop()
+    b.picture(9000)
+  })
   it('draws nothing out of sight, and goes on afterwards', () => {
     const b = browser()
     let drawn = 0

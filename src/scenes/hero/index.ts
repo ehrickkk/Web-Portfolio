@@ -1,5 +1,6 @@
 import { drawLoop } from '../../engine/loop'
 import type { MakeScene, Scene, ScenePointer } from '../../engine/scene'
+import { trial } from '../../engine/trial'
 import { pause } from '../shared/canvas'
 import { clamp } from '../shared/math'
 import { Camera } from './camera'
@@ -43,6 +44,8 @@ class Hero implements Scene<HeroData> {
   private moved = false
   private alive = false
   private cameraMoved = false
+  /** the suit was left out of the last picture */
+  private skipped = false
   private pointerAt: { x: number; y: number } | null = null
   private press: { x: number; y: number; point: [number, number]; far: number } | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -201,7 +204,8 @@ class Hero implements Scene<HeroData> {
     const { card, suit, pins, words, plan, calm } = this
     const { place } = this.camera
     const { rig, size } = card
-    const part = this.pace.next(this.age > 1.4 ? took : 0, this.alive) // not while everything is still loading
+    const pace = this.pace.next(this.age > 1.4 ? took : 0, this.alive) // not while everything is still loading
+    const part = trial.part || pace
     for (const layer of [pins, card]) layer.sharpen(part)
     this.age += seconds
     const cardBusy = card.step(seconds)
@@ -224,7 +228,9 @@ class Hero implements Scene<HeroData> {
     )
     if (place < (calm ? FADED : 0.1)) {
       suit.sharpen(part) // only here: another sharpness empties the picture
-      suit.draw(wordsBusy || moving || this.moved)
+      // Its light moves slowly and softly. On a slow device every second picture is enough.
+      this.skipped = part < 1 && !this.skipped
+      suit.draw(wordsBusy || moving || this.moved, this.skipped || !trial.suit)
     }
 
     let pinsBusy = false
@@ -242,9 +248,9 @@ class Hero implements Scene<HeroData> {
       pins.camera = this.camera.move(place, plan, words.left, false)
       this.cameraMoved = true
     }
-    pins.draw(this.cameraMoved)
+    if (trial.pins) pins.draw(this.cameraMoved)
     this.cameraMoved = false
-    card.draw()
+    if (trial.card) card.draw()
     this.alive = wordsBusy || suitBusy || pinsBusy || moving
     return this.alive || cardBusy || this.pace.waits
   }
@@ -254,7 +260,8 @@ class Hero implements Scene<HeroData> {
     const jolt = Math.abs(speed - this.lastSpeed)
     this.lastSpeed = speed
     this.quiet -= seconds
-    if (jolt <= HARD || this.quiet > 0) return
+    // A slow phone sees the change of a longer time at once. That alone is no hard stop.
+    if (jolt <= HARD * Math.max(1, seconds / 0.034) || this.quiet > 0) return
     this.quiet = 0.32
     const strength = clamp(jolt / 900, 0.3, 1)
     this.suit.ripple(centre[0], centre[1], strength)
