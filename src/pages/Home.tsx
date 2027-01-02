@@ -4,17 +4,21 @@ import { Experience } from '../sections/Experience'
 import { Hero } from '../sections/Hero'
 import { Projects } from '../sections/Projects'
 import { Skills } from '../sections/Skills'
-import { PlainPage } from '../ui/Plain'
+import { plain } from '../ui/plainStyles'
 
 export function Home() {
   return (
-    <PlainPage>
+    <main>
       <Hero />
-      <About />
-      <Projects />
-      <Experience />
-      <Skills />
-      <Contact />
-    </PlainPage>
+      <div className={plain.page}>
+        <div className={plain.main}>
+          <About />
+          <Projects />
+          <Experience />
+          <Skills />
+          <Contact />
+        </div>
+      </div>
+    </main>
   )
 }
