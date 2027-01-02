@@ -10,6 +10,7 @@ import { layersWith3D, setUpright } from './layers'
 import { Pace } from './pace'
 import { Pins } from './pins'
 import { planHero, type Plan } from './plan'
+import { GRAVITY } from './rig'
 import { Suit } from './suit'
 import { Words } from './words'
 
@@ -204,8 +205,8 @@ class Hero implements Scene<HeroData> {
     const { card, suit, pins, words, plan, calm } = this
     const { place } = this.camera
     const { rig, size } = card
-    const pace = this.pace.next(this.age > 1.4 ? took : 0, this.alive) // not while everything is still loading
-    const part = trial.part || pace
+    // Not measured while everything is still loading.
+    const part = trial.part || this.pace.next(this.age > 1.4 ? took : 0, this.alive)
     for (const layer of [pins, card]) layer.sharpen(part)
     this.age += seconds
     const cardBusy = card.step(seconds)
@@ -260,8 +261,8 @@ class Hero implements Scene<HeroData> {
     const jolt = Math.abs(speed - this.lastSpeed)
     this.lastSpeed = speed
     this.quiet -= seconds
-    // A slow phone sees the change of a longer time at once. That alone is no hard stop.
-    if (jolt <= HARD * Math.max(1, seconds / 0.034) || this.quiet > 0) return
+    // In a long picture on a slow phone, falling alone changes the speed more. That is no hard stop.
+    if (jolt <= HARD + GRAVITY * Math.max(0, seconds - 0.034) || this.quiet > 0) return
     this.quiet = 0.32
     const strength = clamp(jolt / 900, 0.3, 1)
     this.suit.ripple(centre[0], centre[1], strength)

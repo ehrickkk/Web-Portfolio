@@ -37,9 +37,9 @@ float box(vec2 p,vec2 c,vec2 s,float e){vec2 q=smoothstep(-e,e,s-abs(p-c));retur
 float room(vec3 r){vec2 a=vec2(atan(r.x,r.z),asin(clamp(-r.y,-1.,1.)));float c=.05+.16*smoothstep(-1.,1.,a.y);c+=.80*box(a,vec2(-.03,.10),vec2(.84,.64),.34);c+=.95*box(a,vec2(-.85,.75),vec2(.62,.5),.3);c+=.5*box(a,vec2(1.35,.1),vec2(.16,1.),.14);return c;}
 /* the dome: height over its edge, and its slope, from the middle to the edge */
 vec3 dome(float r){return r<.36?mix(vec3(.17,0.,1.),vec3(.152,.24,.97),r/.36):r<.44?mix(vec3(.152,.24,.97),vec3(.1,.56,.83),(r-.36)/.08):mix(vec3(.1,.56,.83),vec3(0.,.9,.44),min(1.,(r-.44)/.03));}
-void main(){vec2 s=away*k.x,d=q-away*k.y;float ss=dot(s,s),b=dot(q,s),t=ss>1e-6?(b+sqrt(max(0.,b*b-ss*(dot(q,q)-.2209))))/ss:1.;vec3 c;
+void main(){float u=dFdx(q.x);vec2 s=away*k.x,d=q-away*k.y;float ss=dot(s,s),b=dot(q,s),t=ss>1e-6?(b+sqrt(max(0.,b*b-ss*(dot(q,q)-.2209))))/ss:1.;vec3 c;
  if(t>=1.||dot(d,d)<.2209){ /* the dome. Its middle is higher than its edge, so the camera moves it a little more. u: size of a pixel, a pixel on the edge is not darker than the steel in it */
-  vec2 e=away*k.z;vec2 m=d-e*dome(length(d)).x;m=d-e*dome(length(m)).x;float r=length(m);float u=dFdx(q.x);vec3 a=dome(min(r,.47-1.05*u*u));vec3 n=normalize(vec3(m/max(r,1e-4)*a.y,a.z));
+  vec2 e=away*k.z;vec2 m=d-e*dome(length(d)).x;m=d-e*dome(length(m)).x;float r=length(m);vec3 a=dome(min(r,max(.42,.47-1.05*u*u)));vec3 n=normalize(vec3(m/max(r,1e-4)*a.y,a.z));
   n=normalize(n+vec3(va.x-.5,fract(va.x*7.3)-.5,0.)*.10);float sp=pow(max(dot(n,h),0.),42.),f=room(reflect(-v,n));c=vec3(.985,.99,1.)*(f*.92+.5*sp);c=mix(c,vec3(.97,.985,1.)*(pow(f,1.7)*.50+.55*sp),paper);
   c*=va.y;}
  else{t=max(t,0.);vec2 n=normalize(q-s*t);float e=.16+.62*pow(max(0.,dot(n,normalize(vec2(-.62,-.78)))),1.6)+.46*pow(max(0.,dot(n,normalize(vec2(.86,-.5)))),5.)+.22*pow(max(0.,dot(n,normalize(vec2(.3,.95)))),3.);c=vec3(.97,.985,1.)*e*mix(.04,1.,pow(min(1.,t*k.w),1.35))*va.y;}

@@ -48,6 +48,10 @@ export async function testSpeed() {
     'position:fixed;z-index:20;left:8px;right:8px;bottom:8px;padding:10px 12px;border-radius:8px;background:#fff;color:#101110;font:600 12px/1.5 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none;letter-spacing:0'
   box.textContent = 'Speed test. Please do not touch the page.'
   document.body.append(box)
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    box.textContent = 'The speed test needs movement. Please switch off "Reduce motion" or "Remove animations" in the settings of the phone.'
+    return
+  }
   const card = () => document.getElementById('card')
   const began = performance.now()
   while (!card() || !document.querySelector('[data-scene="3d"]') || !isAsleep() || !picturesDrawn()) {

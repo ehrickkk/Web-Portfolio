@@ -3,7 +3,7 @@ import { clamp, mix, ramp } from '../shared/math'
 
 /** One step of the physics. Always the same, so the card behaves the same at 60 and 120 pictures per second. */
 const STEP = 1 / 960
-const GRAVITY = 2750
+export const GRAVITY = 2750
 /** beads of the strap */
 const BEADS = 14
 /** how heavy a bead, the clip and the card are (the larger, the lighter) */

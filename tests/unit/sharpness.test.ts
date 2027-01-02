@@ -55,4 +55,47 @@ describe('how sharp suit, pins and card are', () => {
     // half of the pixels help much, even fewer do not help any more
     expect(device(new Pace(), 200, (part) => 30 + 20 * Math.max(0, part - 0.5))).toBe(0.5)
   })
+  it('a fast device that was busy for a moment finds its way back to sharp', () => {
+    const short = new Pace()
+    run(short, 30, 16.7)
+    expect(fewest(short, [...Array<number>(8).fill(100), ...Array<number>(300).fill(16.7)]), 'a short one changes nothing').toBe(1)
+    for (const [pictures, took] of [[3, 100], [30, 33], [40, 50], [8, 300]]) {
+      const pace = new Pace()
+      run(pace, pictures, took)
+      expect(run(pace, 1200, 16.7), `${pictures} pictures of ${took} ms`).toBe(1)
+    }
+  })
+  it('a slow device tries the sharper picture only now and then', () => {
+    const pace = new Pace()
+    const needs = (part: number) => (part > 0.7 ? 33 : 16.7)
+    let part = 1
+    let sharp = 0
+    for (let i = 0; i < 60 * 60; i++) {
+      part = pace.next(needs(part), true)
+      if (part === 1) sharp++
+    }
+    expect(part).toBe(0.7)
+    // the start, and three tries in one minute
+    expect(sharp).toBeLessThanOrEqual(4 * 12)
+  })
+  it('a browser that never shows more than 30 pictures per second stays sharp after one search', () => {
+    const pace = new Pace()
+    run(pace, 48, 33.3)
+    expect(fewest(pace, Array<number>(3000).fill(33.3))).toBe(1)
+  })
+  it('when a hot phone has cooled down, everything can be decided again', () => {
+    const pace = new Pace()
+    const hot = (part: number) => 30 + 20 * Math.max(0, part - 0.5)
+    expect(device(pace, 60, hot)).toBe(0.5)
+    expect(device(pace, 2000, () => 16.7)).toBe(1)
+    expect(device(pace, 200, hot), 'hot again').toBe(0.5)
+  })
+  it('only an unbroken smooth time counts for a try', () => {
+    const pace = new Pace()
+    run(pace, 12, 33) // now 0.7
+    run(pace, 15 * 12, 16.7)
+    run(pace, 24, 33) // now 0.5
+    expect(run(pace, 15 * 12, 16.7)).toBe(0.5)
+    expect(run(pace, 6 * 12, 16.7)).toBe(0.7)
+  })
 })
