@@ -46,6 +46,8 @@ export type MakeScene<D> = (
     calm: boolean
     /** where the camera is at the start, 0 to 1 */
     place: number
+    /** a standing picture is shown until now, so the scene takes over in one step */
+    again: boolean
     onEvent: (e: SceneEvent) => void
   },
 ) => Promise<Scene<D>>

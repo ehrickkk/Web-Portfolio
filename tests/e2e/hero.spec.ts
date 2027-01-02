@@ -163,7 +163,18 @@ test.describe('standing still (reduced motion)', () => {
     await open3D(page)
     const words = turnButton(page)
     await expect(words).toHaveText('turn the card')
-    await words.click()
+    // Also with reduced motion it turns. It does not jump to the other side.
+    const widths = await page.evaluate(async () => {
+      const card = document.getElementById('card')!
+      const seen = [card.offsetWidth]
+      document.querySelector<HTMLElement>('#how button')!.click()
+      for (let i = 0; i < 24; i++) {
+        await new Promise(requestAnimationFrame)
+        seen.push(card.offsetWidth)
+      }
+      return seen
+    })
+    expect(Math.min(...widths), 'seen from the side').toBeLessThan(widths[0] * 0.7)
     await expect(words).toHaveText('turn it back')
     await words.click()
     await expect(words).toHaveText('turn the card')
@@ -248,7 +259,7 @@ test.describe('standing still (reduced motion)', () => {
     expect(cut).toEqual([])
   })
 
-  test('let go, the card hangs still at once, and a finger that scrolls leaves the light alone', async ({ page, browserName }) => {
+  test('let go, the card glides to its place without swinging, and a finger that scrolls leaves the light alone', async ({ page, browserName }) => {
     test.setTimeout(240_000)
     await page.setViewportSize({ width: 640, height: 400 }) // many pictures, so small ones
     await open3D(page, '/?speed')
@@ -365,6 +376,24 @@ test.describe('if something goes wrong', () => {
     await shown(page)
     await page.waitForTimeout(2500)
     expect((await page.screenshot()).equals(resized), 'the same picture').toBe(true)
+  })
+
+  test('a new window size at the end of the camera move: his photo stands where it stands after a fresh start', async ({ page }) => {
+    const photo = () => page.locator('[data-scene] img[src*="about-first"]').boundingBox()
+    for (const [from, to] of [[[390, 844], [844, 390]], [[1280, 900], [1280, 560]]] as const) {
+      await page.setViewportSize({ width: from[0], height: from[1] })
+      await page.goto('/')
+      await shown(page)
+      await camera(page, 1)
+      await page.setViewportSize({ width: to[0], height: to[1] })
+      await page.waitForTimeout(700)
+      await camera(page, 1)
+      const resized = await photo()
+      await page.goto('/')
+      await shown(page)
+      await camera(page, 1)
+      await expect.poll(photo, { message: `${from} to ${to}` }).toEqual(resized)
+    }
   })
 
   test('graphics lost while the 3D is still loading: the page stays readable, and the 3D comes with the new try', async ({ page, browserName }) => {

@@ -30,6 +30,16 @@ function rowsFor({ width, cap, upright }: Plan): number {
   return HEIGHTS.reduce((best, n) => (Math.abs(cap / n - wanted) < Math.abs(cap / best - wanted) ? n : best))
 }
 
+/** The part of the window that is drawn, with room for the shadow and for pins that a ripple lifts. */
+export function stripFor({ width, height, cap, top, upright }: Plan, cell: number): { top: number; height: number } {
+  if (!upright || width > PHONE) return { top: 0, height }
+  const around = (BORDER + 2) * cell + 16
+  // In steps of 4, so it lies on whole pixels at every sharpness. Otherwise the browser draws it a little unsharp.
+  const from = Math.max(0, Math.floor((top - around) / 4) * 4)
+  const to = Math.min(height, Math.ceil((top + cap + around) / 4) * 4)
+  return { top: from, height: to - from }
+}
+
 /**
  * ERIC LOR as a field of steel pins: draws what PinField calculates. The pins stand still, and the letters travel
  * through them. The card presses pins down, the pointer lifts them.
@@ -88,7 +98,7 @@ export class Pins {
 
   size(plan: Plan, pixelRatio: number) {
     this.plan = plan
-    const { width: W, height: H, cap, top, upright } = plan
+    const { width: W, height: H, upright } = plan
     const { field } = this
     field.size(plan, rowsFor(plan))
     const { columns, rows, cell } = field
@@ -98,11 +108,7 @@ export class Pins {
     this.blurred = new Float32Array(area)
     this.texture = new Uint8Array(area * 4)
     this.eye = null // look at the new window from the right place
-    const around = (BORDER + 2) * cell + 16 // the shadow, and pins that a ripple lifts
-    // In steps of 4, so it lies on whole pixels at every sharpness. Otherwise the browser draws it a little unsharp.
-    const from = upright && W <= PHONE ? Math.max(0, Math.floor((top - around) / 4) * 4) : 0
-    const to = upright && W <= PHONE ? Math.min(H, Math.ceil((top + cap + around) / 4) * 4) : H
-    this.strip = { top: from, height: to - from }
+    this.strip = stripFor(plan, cell)
     this.best = Math.min(upright ? 2.5 : 2, Math.max(pixelRatio, 1.5), Math.sqrt(7e6 / (W * H)))
     this.sharpness = 0
     this.sharpen(1)

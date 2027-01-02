@@ -6,7 +6,7 @@ import {
 import { pause, soon } from '../shared/canvas'
 import { cloth } from '../shared/cloth'
 import { drawMark, MARK_HEIGHT, MARK_WIDTH } from '../shared/mark'
-import { clamp, mix } from '../shared/math'
+import { clamp } from '../shared/math'
 import { bow, CHROME, face, markHoles, metal, plate, printPhoto, roundRect, trash } from '../shared/metal'
 import { Stage } from '../shared/stage'
 import { studio } from '../shared/studio'
@@ -14,6 +14,7 @@ import portraitUrl from './img/portrait.webp'
 import type { Plan } from './plan'
 import { Rig, type Hanging } from './rig'
 import { CardShadow } from './shadow'
+import { Span } from './span'
 import { Strap, StrapShadow } from './strap'
 
 const FONT = 'DM,Helvetica,Arial,sans-serif'
@@ -553,32 +554,17 @@ export class Card {
   /** What hangs between two heights of the window, in pixels: left and right edge. */
   span = (from: number, to: number): [number, number] | null => {
     const { rig, stage, strap } = this
-    let left = 1e9
-    let right = -1e9
-    const add = (x: number) => {
-      left = Math.min(left, x)
-      right = Math.max(right, x)
-    }
+    const span = new Span(from, to)
     const d = rig.down
     const ex = vec(-d.y, d.x, 0).multiplyScalar(rig.w / 2)
     const ey = vec(d.x, d.y, 0).multiplyScalar(-rig.h / 2)
     const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) =>
       stage.px(rig.centre.clone().addScaledVector(ex, a).addScaledVector(ey, b)),
     )
-    /** A line from a to b: only the part between the two heights counts. Exact, so the words are pushed without jumps. */
-    const line = (a: readonly number[], b: readonly number[], half: number) => {
-      const [low, high] = a[1] < b[1] ? [a, b] : [b, a]
-      if (high[1] < from || low[1] > to) return
-      const at = (y: number) => mix(low[0], high[0], clamp((y - low[1]) / (high[1] - low[1] || 1)))
-      for (const x of [at(from), at(to)]) {
-        add(x - half)
-        add(x + half)
-      }
-    }
-    corners.forEach((a, i) => line(a, corners[(i + 1) % 4], 0))
-    const strapLine = strap.line.map((p) => stage.px(p))
-    for (let i = 1; i < strapLine.length; i++) line(strapLine[i - 1], strapLine[i], this.size.strap / 2)
-    return right < left ? null : [left, right]
+    corners.forEach((a, i) => span.add(a, corners[(i + 1) % 4]))
+    const line = strap.line.map((p) => stage.px(p))
+    for (let i = 1; i < line.length; i++) span.add(line[i - 1], line[i], this.size.strap)
+    return span.edges
   }
 
   /** part: how much of the best sharpness, see Pace */

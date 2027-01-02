@@ -70,17 +70,32 @@ describe('the pins', () => {
     expect(after[2] / after[1]).toBeLessThan(1.05)
   })
 
-  it('rise like a wave from the middle, and are all up before the card falls', () => {
+  it('stop on whole pins, also when a word stops between two of them', () => {
+    for (const end of [34.37, 34.5, 34.81]) {
+      const field = make()
+      const words = (c: number): [number, number] => [at(field, c), at(field, 80)]
+      for (let i = 0; i <= 30; i++) field.step(1 / 60, words(30 + ((end - 30) * i) / 30), NOTHING)
+      let busy = true
+      for (let i = 0; busy && i < 300; i++) busy = field.step(1 / 60, words(end), NOTHING).busy
+      expect(busy).toBe(false)
+      expect(new Set(field.height), `a stop at ${end}`).toEqual(new Set([0, 1]))
+    }
+  })
+
+  it('rise like a wave from the middle, and are up before the card falls after 1.15 seconds', () => {
     const field = make()
     const lefts: [number, number] = [at(field, 40), at(field, 70)]
     field.start()
     field.step(0, lefts, NOTHING)
     expect(up(field)).toBe(0)
+    for (let i = 0; i < 20; i++) field.step(1 / 60, lefts, NOTHING)
+    const row = [...field.height.slice(0, field.columns)]
+    expect(row[69 - 11], 'near the middle').toBeGreaterThan(row[41])
+    for (let i = 20; i < 1.1 * 60; i++) field.step(1 / 60, lefts, NOTHING)
+    expect(Math.min(...field.height.filter(Boolean)), 'all up').toBeGreaterThan(0.9)
     let busy = true
-    let time = 0
-    for (; busy && time < 3; time += 1 / 60) busy = field.step(1 / 60, lefts, NOTHING).busy
+    for (let i = 0; busy && i < 120; i++) busy = field.step(1 / 60, lefts, NOTHING).busy
     expect(new Set(field.height)).toEqual(new Set([0, 1]))
-    expect(time).toBeLessThan(1.75)
   })
 
   it('lift under the pointer, glide along with it, and go down again', () => {
@@ -93,8 +108,39 @@ describe('the pins', () => {
     for (let i = 0; i < 60; i++) field.step(1 / 60, words, over(36))
     expect(Math.max(...field.height)).toBeCloseTo(1.6, 1)
     expect(field.step(1 / 60, words, over(36)).busy, 'a still pointer needs no new pictures').toBe(false)
+    /** the column of the highest pin */
+    const top = () => field.height.indexOf(Math.max(...field.height)) % field.columns
+    const tops = new Set([top()])
+    for (let i = 0; i < 60; i++) {
+      field.step(1 / 60, words, over(46))
+      tops.add(top())
+    }
+    expect(top()).toBeGreaterThanOrEqual(45)
+    expect([...tops].filter((c) => c > 37 && c < 45).length, 'the hill glides along, it does not jump').toBeGreaterThan(2)
     let busy = true
     for (let i = 0; busy && i < 300; i++) busy = field.step(1 / 60, words, NOTHING).busy
+    expect(new Set(field.height)).toEqual(new Set([0, 1]))
+  })
+
+  it('pass on a ripple as a wave: pins go up and also a little down', () => {
+    const field = make()
+    const words: [number, number] = [at(field, 30), at(field, 80)]
+    field.step(1 / 60, words, NOTHING)
+    field.ripple(at(field, 25), plan.top + plan.cap / 2, 1)
+    let [low, high] = [1, 1]
+    let busy = true
+    let time = 0
+    for (; busy && time < 5; time += 1 / 60) {
+      busy = field.step(1 / 60, words, NOTHING).busy
+      for (let i = 0; i < field.height.length; i++) {
+        if (!field.height[i]) continue
+        low = Math.min(low, field.height[i])
+        high = Math.max(high, field.height[i])
+      }
+    }
+    expect(high).toBeGreaterThan(1.1)
+    expect(low).toBeLessThan(0.95)
+    expect(time, 'and then it is quiet').toBeLessThan(3)
     expect(new Set(field.height)).toEqual(new Set([0, 1]))
   })
 

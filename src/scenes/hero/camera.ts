@@ -58,6 +58,7 @@ export class Camera {
   private seen = false
   place = 0
   private tallest = 0
+  private plan: Plan | null = null
   private readonly layers: Layers
   private readonly calm: boolean
   private readonly tall: () => number
@@ -79,13 +80,17 @@ export class Camera {
     }
   }
 
-  /** left: where the two words begin now. Gives back what the pins need. */
-  move(place: number, plan: Plan, left: [number, number]): PinsCamera {
+  /**
+   * left: where the two words begin now. Gives back what the pins need. scrolled: only then the bars of a phone can have
+   * changed. They come and go inside some apps, and on the way he only grows with them.
+   */
+  move(place: number, plan: Plan, left: [number, number], scrolled = true): PinsCamera {
     this.place = place
     const { layers, calm } = this
     const away = place > 0.001
-    // In some apps this height changes with the bars. On the way it only grows, so he never jumps.
-    this.tallest = Math.max(away ? this.tallest : 0, this.tall(), plan.height)
+    if (!away || plan !== this.plan) this.tallest = 0 // at the start, and in a new window
+    this.plan = plan
+    if (scrolled || !this.tallest) this.tallest = Math.max(this.tallest, this.tall(), plan.height)
     const about = placeInAbout(plan, this.tallest)
     const s = about.size
 

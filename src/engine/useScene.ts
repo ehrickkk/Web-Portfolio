@@ -126,6 +126,7 @@ export function useScene<D>({ section, host, data, with3D, standing, onEvent }: 
         data: latest.current.data,
         calm,
         place: place.current,
+        again: kept.current !== null,
         onEvent(e) {
           if (over) return
           if (e.type === 'lost') fail()

@@ -199,7 +199,7 @@ class Hero implements Scene<HeroData> {
     const { place } = this.camera
     const { rig, size } = card
     const part = this.pace.next(this.age > 1.4 ? took : 0, this.alive) // not while everything is still loading
-    for (const layer of [suit, pins, card]) layer.sharpen(part)
+    for (const layer of [pins, card]) layer.sharpen(part)
     this.age += seconds
     const cardBusy = card.step(seconds)
     const wordsBusy = words.step(seconds, card.span, this.age)
@@ -219,7 +219,10 @@ class Hero implements Scene<HeroData> {
       { ...lamp, card: size, nowX: size.cx + swing * 0.05, strapWidth: size.strap, clip: [clip[0], clip[1]] },
       calm,
     )
-    if (place < (calm ? FADED : 0.1)) suit.draw(wordsBusy || moving || this.moved)
+    if (place < (calm ? FADED : 0.1)) {
+      suit.sharpen(part) // only here: another sharpness empties the picture
+      suit.draw(wordsBusy || moving || this.moved)
+    }
 
     let pinsBusy = false
     if (place < 0.999)
@@ -233,7 +236,7 @@ class Hero implements Scene<HeroData> {
       })
     this.moved = moving
     if (place > 0.001 && place < 0.35) {
-      pins.camera = this.camera.move(place, plan, words.left)
+      pins.camera = this.camera.move(place, plan, words.left, false)
       this.cameraMoved = true
     }
     pins.draw(this.cameraMoved)
@@ -265,7 +268,7 @@ class Hero implements Scene<HeroData> {
   }
 }
 
-export const makeHero: MakeScene<HeroData> = async (host, { data, calm, place, onEvent }) => {
+export const makeHero: MakeScene<HeroData> = async (host, { data, calm, place, again, onEvent }) => {
   const made = layersWith3D(host)
   const { clientWidth, clientHeight } = host
   const ratio = window.devicePixelRatio || 1
@@ -304,7 +307,7 @@ export const makeHero: MakeScene<HeroData> = async (host, { data, calm, place, o
     }
     const hero = new Hero(made, { suit, pins, card, words }, plan, data, calm, place, hideCard)
     hero.play()
-    made.layers.show(calm)
+    made.layers.show(calm && !again)
     return hero
   } catch (e) {
     for (const part of open) part.dispose()

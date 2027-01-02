@@ -1,5 +1,5 @@
 import { Matrix4, Vector3 } from 'three'
-import { clamp, mix } from '../shared/math'
+import { clamp, mix, ramp } from '../shared/math'
 
 /** One step of the physics. Always the same, so the card behaves the same at 60 and 120 pictures per second. */
 const STEP = 1 / 960
@@ -17,7 +17,7 @@ const TURN_PULL = 31
 const TURN_DRAG = 8
 const FLIP_SPEED = 4.5
 /** seconds to glide to its place, with reduced motion */
-const GLIDE = 0.45
+const GLIDE = 0.5
 
 const vec = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 
@@ -40,6 +40,14 @@ interface Hand {
   offset: Vector3
   at: Vector3
   goal: Vector3 | null
+}
+
+interface Way {
+  from: Vector3[]
+  turned: number
+  time: number
+  /** it hung still before, so it also starts gently */
+  gently: boolean
 }
 
 /** The physics of the ID card: a strap of light beads with a heavy card at its end. */
@@ -67,7 +75,7 @@ export class Rig implements Hanging {
   private yaw = 0
   private hand: Hand | null = null
   /** the way to its place with reduced motion: where everything was, how far the face was turned, and the time so far */
-  private way: { from: Vector3[]; turned: number; time: number } | null = null
+  private way: Way | null = null
   private readonly wind = vec()
   private leftover = 0
   private age = 0
@@ -109,8 +117,9 @@ export class Rig implements Hanging {
 
   /** Goes to its place on the shortest way, without swinging. */
   glide() {
+    const gently = this.still
     this.hand = null
-    this.way = { from: this.x.map((q) => q.clone()), turned: this.turned(), time: 0 }
+    this.way = { from: this.x.map((q) => q.clone()), turned: this.turned(), time: 0, gently }
     this.still = false
   }
 
@@ -262,14 +271,14 @@ export class Rig implements Hanging {
     if (this.hangs()) this.rest()
   }
 
-  private goOn(way: { from: Vector3[]; turned: number; time: number }, seconds: number) {
+  private goOn(way: Way, seconds: number) {
     way.time += seconds
     const t = way.time / GLIDE
     this.rest()
     if (t >= 1) return
     this.way = way
     this.still = false
-    const left = (1 - t) ** 3
+    const left = way.gently ? 1 - ramp(0, 1, t) : (1 - t) ** 3
     this.x.forEach((q, i) => {
       q.lerp(way.from[i], left)
       this.before[i].copy(q)
