@@ -3,6 +3,7 @@ import { site } from '../content'
 import { afterDraw } from '../engine/loop'
 import type { SceneEvent, ScenePointer } from '../engine/scene'
 import { onScroll, placeIn } from '../engine/scroll'
+import { useSteadyHeight } from '../engine/steadyHeight'
 import { useScene } from '../engine/useScene'
 import type { HeroData } from '../scenes/hero/data'
 import suitUrl from '../scenes/hero/img/suit.webp'
@@ -29,6 +30,7 @@ const NO_SCRIPT = `#name{position:absolute;z-index:1;left:4cqw;top:50%;width:aut
 export function Hero() {
   const section = useRef<HTMLElement>(null)
   const stage = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const foot = useRef<HTMLDivElement>(null)
   const card = useRef<HTMLButtonElement>(null)
@@ -51,6 +53,7 @@ export function Hero() {
         if (line) line.style.display = display
         return { bar: bar - top, foot: height }
       },
+      tall: () => stage.current?.offsetHeight ?? 0,
     }),
     [],
   )
@@ -59,6 +62,7 @@ export function Hero() {
   }, [])
   const { scene, shown, progress } = useScene<HeroData>({ section, host, data, with3D, standing, onEvent })
   const active = shown === '3d' && side !== 'none'
+  useSteadyHeight(section, frame)
 
   useEffect(
     () =>
@@ -68,6 +72,7 @@ export function Hero() {
         const stageHeight = stage.current?.offsetHeight ?? height
         const place = placeIn(box.top, box.height, stageHeight)
         progress(place)
+        section.current?.classList.toggle(css.light, place > 0.5)
         const left = wordsLeft(place)
         if (foot.current) {
           foot.current.style.opacity = String(left)
@@ -151,44 +156,46 @@ export function Hero() {
         }}
         onPointerLeave={(e) => send('leave', e)}
       >
-        <img className={css.suit} src={suitUrl} alt="" width={1920} height={1080} fetchPriority="high" />
-        <div ref={host} className={css.host} />
-        <h1 id="name" className={css.name}>
-          {site.name}
-        </h1>
-        {/* On the card the role is only a picture. */}
-        <p className={css.name}>{site.role}</p>
-        <noscript>
-          <style>{NO_SCRIPT}</style>
-        </noscript>
-        <Menu className={css.menu} />
-        <button
-          id="card"
-          ref={card}
-          className={css.card}
-          type="button"
-          hidden={!active}
-          aria-label={site.card.label}
-          onPointerDown={press}
-          onPointerUp={letGo}
-          onPointerCancel={letGo}
-          onKeyDown={swing}
-          onClick={(e) => {
-            // A finger or a mouse has turned it already. This is the keyboard, or a screen reader.
-            if (e.detail === 0) turn()
-          }}
-        />
-        <div ref={foot} className={css.foot}>
-          <div>
-            <p className={css.say}>{site.hero.line}</p>
-            <p className={css.small}>{site.hero.small}</p>
+        <div ref={frame} className={css.frame}>
+          <img className={css.suit} src={suitUrl} alt="" width={1920} height={1080} fetchPriority="high" />
+          <div ref={host} className={css.host} />
+          <h1 id="name" className={css.name}>
+            {site.name}
+          </h1>
+          {/* On the card the role is only a picture. */}
+          <p className={css.name}>{site.role}</p>
+          <noscript>
+            <style>{NO_SCRIPT}</style>
+          </noscript>
+          <Menu className={css.menu} />
+          <button
+            id="card"
+            ref={card}
+            className={css.card}
+            type="button"
+            hidden={!active}
+            aria-label={site.card.label}
+            onPointerDown={press}
+            onPointerUp={letGo}
+            onPointerCancel={letGo}
+            onKeyDown={swing}
+            onClick={(e) => {
+              // A finger or a mouse has turned it already. This is the keyboard, or a screen reader.
+              if (e.detail === 0) turn()
+            }}
+          />
+          <div ref={foot} className={css.foot}>
+            <div>
+              <p className={css.say}>{site.hero.line}</p>
+              <p className={css.small}>{site.hero.small}</p>
+            </div>
+            <p id="how" className={css.how} style={shown === 'standing' || side === 'none' ? { display: 'none' } : undefined}>
+              <span>{site.hero.drag}&nbsp;</span>
+              <button type="button" onClick={turn} disabled={!active}>
+                {side === 'portrait' ? site.hero.turnBack : site.hero.turn}
+              </button>
+            </p>
           </div>
-          <p id="how" className={css.how} style={shown === 'standing' || side === 'none' ? { display: 'none' } : undefined}>
-            <span>{site.hero.drag}&nbsp;</span>
-            <button type="button" onClick={turn} disabled={!active}>
-              {side === 'portrait' ? site.hero.turnBack : site.hero.turn}
-            </button>
-          </p>
         </div>
       </div>
     </section>

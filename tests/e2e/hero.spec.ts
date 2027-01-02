@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Browser, type Page } from '@playwright/test'
 
 /**
  * The hero. Most checks ask for reduced motion: then everything stands in its place at once, and the answers do not
@@ -77,6 +77,19 @@ const difference = (page: Page, a: Buffer, b: Buffer) =>
     for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i] - y[i]) > 16) n++
     return (400 * n) / x.length
   }, [a.toString('base64'), b.toString('base64')])
+/** the colour at the lower edge of the window, in the middle */
+const lowerEdge = async (page: Page) => {
+  const { width, height } = page.viewportSize()!
+  const picture = await page.screenshot({ clip: { x: width / 2 - 2, y: height - 4, width: 4, height: 4 } })
+  return page.evaluate(async (data) => {
+    const image = new Image()
+    image.src = `data:image/png;base64,${data}`
+    await image.decode()
+    const context = document.createElement('canvas').getContext('2d')!
+    context.drawImage(image, 0, 0)
+    return context.getImageData(1, 1, 1, 1).data[0]
+  }, picture.toString('base64'))
+}
 /** scrolls the camera: 0 is the hero, 1 is About */
 const camera = (page: Page, place: number) =>
   page.evaluate((p) => {
@@ -249,7 +262,7 @@ test.describe('standing still (reduced motion)', () => {
     await page.mouse.up()
     await rest(page)
     expect(Math.abs((await middleOf(page)).x - home.x)).toBeLessThan(1)
-    expect((await display(page)).drawn - before, 'no swinging').toBeLessThan(60)
+    expect((await display(page)).drawn - before, 'no swinging').toBeLessThan(80)
 
     if (browserName !== 'chromium') return
     await page.addStyleTag({ content: '#speed { display: none !important }' })
@@ -490,6 +503,64 @@ test.describe('with movement', () => {
       document.dispatchEvent(new Event('visibilitychange'))
     })
     await expect.poll(() => drawnIn(page, 600), { timeout: 20_000 }).toBe(0)
+  })
+})
+
+// Real bars cannot be tested here, so the two heights of a phone are made by hand.
+test.describe('the bars of a phone', () => {
+  const phone = async (browser: Browser, baseURL: string | undefined, reducedMotion: 'reduce' | 'no-preference') => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 745 }, hasTouch: true, isMobile: browser.browserType().name() === 'chromium', reducedMotion, baseURL,
+    })
+    return { context, page: await context.newPage() }
+  }
+
+  test('go away: no strip of another colour below the hero, and his photo reaches the lower edge', async ({ browser, baseURL, browserName }) => {
+    test.skip(browserName === 'firefox', 'Firefox cannot act as a phone here')
+    const { context, page } = await phone(browser, baseURL, 'reduce')
+    await page.goto('/')
+    await shown(page)
+    // the laid out height is 82 pixels smaller than the window, as on an iPhone
+    await page.addStyleTag({ content: '#top { --h: 663px !important }' })
+    await page.waitForTimeout(1500)
+    expect(await lowerEdge(page), 'dark like the suit').toBeLessThan(24)
+    expect(await page.getByText('turn the card').boundingBox().then((b) => b && b.y + b.height)).toBeLessThan(664)
+    await camera(page, 1)
+    await page.waitForTimeout(600)
+    const photo = await page.locator('[data-scene] img[src*="about-first"]').boundingBox()
+    expect(photo!.y + photo!.height).toBeGreaterThanOrEqual(744)
+    const corner = await page.screenshot({ clip: { x: 6, y: 735, width: 4, height: 4 } })
+    const cream = await page.screenshot({ clip: { x: 6, y: 300, width: 4, height: 4 } })
+    expect(corner.equals(cream), 'the page goes down to the lower edge').toBe(true)
+    await context.close()
+  })
+
+  test('change the height of the window inside another app: nothing in the hero jumps', async ({ browser, baseURL, browserName }) => {
+    test.skip(browserName === 'firefox', 'Firefox cannot act as a phone here')
+    const { context, page } = await phone(browser, baseURL, 'reduce')
+    await page.goto('/')
+    await shown(page)
+    const hero = () =>
+      page.evaluate(() => {
+        const frame = document.querySelector('[data-scene] > div') as HTMLElement
+        return { frame: frame.offsetHeight, canvases: [...frame.querySelectorAll('canvas')].map((c) => `${c.width} ${c.height} ${c.style.height}`) }
+      })
+    const before = await hero()
+    await camera(page, 0.1)
+    await page.setViewportSize({ width: 390, height: 830 })
+    await page.waitForTimeout(700)
+    expect(await hero(), 'while scrolled').toEqual(before)
+    await page.setViewportSize({ width: 390, height: 745 })
+    await camera(page, 0)
+    await page.waitForTimeout(700)
+    expect(await hero(), 'the bars are back').toEqual(before)
+    await camera(page, 0.1)
+    await page.setViewportSize({ width: 390, height: 830 })
+    await camera(page, 0)
+    await expect.poll(async () => (await hero()).frame, { message: 'at the start it takes the new height' }).toBe(830)
+    await page.setViewportSize({ width: 745, height: 390 })
+    await expect.poll(async () => (await hero()).frame, { message: 'a turned phone is a new window' }).toBe(390)
+    await context.close()
   })
 })
 

@@ -17,9 +17,15 @@ Added
 
 Changed
 - On phones, a finger that starts on the card can scroll the page up and down. Sideways swings the card. In the preview the page did not scroll there.
-- On a slow computer, suit and name lose sharpness only while something moves. At rest they are always sharp. In the preview they could stay coarse.
-- With reduced motion, the card hangs still at once when it is let go, and it fades together with the suit. In the preview it swung back, and disappeared in the middle of the change.
+- The steel pins move more smoothly. The letters glide over the pins instead of jumping from pin to pin, pins sink faster so a moving letter stays readable, the hill under the pointer glides along, and a ripple is a real wave (`src/scenes/hero/field.ts`). At rest the name looks exactly as before.
+- On a slow device, suit, name and card have fewer pixels while something moves, with one common rule. At rest they are always sharp. In the preview they could stay coarse.
+- With reduced motion, the card turns and goes back to its place in one short, even movement, without swinging. The hero appears softly, and the card fades together with the suit. In the preview the card jumped to its other side, swung back, and disappeared in the middle of the change.
 - In a very small window with very large text there is no room for the card. Then it is left out, and the words stay readable.
+
+Fixed
+- On phones, a black strip stood below the photo of About when the bars of the browser went away. The hero now reaches the real lower edge of the window.
+- Inside apps like Messenger, the card suddenly got bigger when the bars went away. The hero now keeps its height while the visitor scrolls (`src/engine/steadyHeight.ts`).
+- On phones, only the strip with the name is drawn for the pins, not the whole window.
 
 ### Step 1: foundation of the new site
 

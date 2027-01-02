@@ -1,6 +1,5 @@
 import { NoGraphics } from '../../engine/scene'
 import { loseContext, makeProgram, type Program } from './gl'
-import { Pace } from './pace'
 import { SUIT_KEPT, SUIT_LIGHT, WHOLE_WINDOW } from './suit.glsl'
 
 interface Box {
@@ -42,9 +41,9 @@ export class Suit {
   private keptFor = ''
   private need = true
   private wanted: SuitLight | null = null
-  /** pixels for each CSS pixel */
+  /** pixels for each CSS pixel: now, and at best */
   private sharpness = 0
-  private speed = new Pace(1)
+  private best = 1
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas
@@ -63,18 +62,18 @@ export class Suit {
     this.width = width
     this.height = height
     this.keptFor = ''
-    this.speed = new Pace(Math.min(pixelRatio, width * height > 2.2e6 ? 1 : 1.5))
+    this.best = Math.min(pixelRatio, width * height > 2.2e6 ? 1 : 1.5)
     this.sharpness = 0
-    this.pace(0, false)
+    this.sharpen(1)
     if (!this.lamp.x) {
       this.lamp.x = width * 0.3
       this.lamp.y = height * 0.16
     }
   }
 
-  /** took: real milliseconds since the last picture, or 0 */
-  pace(took: number, moving: boolean) {
-    const k = this.speed.next(took, moving)
+  /** part: how much of the best sharpness, see Pace */
+  sharpen(part: number) {
+    const k = Math.max(0.5, this.best * part)
     if (k === this.sharpness) return
     this.sharpness = k
     this.canvas.width = Math.round(this.width * k)

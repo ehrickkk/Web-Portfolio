@@ -486,10 +486,14 @@ export class Card {
     if (this.turnIn > 0) this.turnIn = 0
     else if (this.calm) {
       this.rig.side = this.rig.side ? 0 : 1
-      this.rig.rest()
-      this.pose()
+      this.glide()
     } else this.rig.flip(direction)
     this.say(this.side)
+  }
+
+  /** For reduced motion: goes to its place on the shortest way, without swinging. */
+  glide() {
+    this.rig.glide()
   }
 
   /** Falls in with the portrait in front and turns once, so both sides are seen before it rests. */
@@ -561,20 +565,25 @@ export class Card {
     const corners = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([a, b]) =>
       stage.px(rig.centre.clone().addScaledVector(ex, a).addScaledVector(ey, b)),
     )
-    corners.forEach((a, i) => {
-      const b = corners[(i + 1) % 4]
-      for (let q = 0; q <= 12; q++) {
-        const y = mix(a[1], b[1], q / 12)
-        if (y >= from && y <= to) add(mix(a[0], b[0], q / 12))
+    /** A line from a to b: only the part between the two heights counts. Exact, so the words are pushed without jumps. */
+    const line = (a: readonly number[], b: readonly number[], half: number) => {
+      const [low, high] = a[1] < b[1] ? [a, b] : [b, a]
+      if (high[1] < from || low[1] > to) return
+      const at = (y: number) => mix(low[0], high[0], clamp((y - low[1]) / (high[1] - low[1] || 1)))
+      for (const x of [at(from), at(to)]) {
+        add(x - half)
+        add(x + half)
       }
-    })
-    for (let i = 0; i < strap.line.length; i += 2) {
-      const [x, y] = stage.px(strap.line[i])
-      if (y < from || y > to) continue
-      add(x - this.size.strap / 2)
-      add(x + this.size.strap / 2)
     }
+    corners.forEach((a, i) => line(a, corners[(i + 1) % 4], 0))
+    const strapLine = strap.line.map((p) => stage.px(p))
+    for (let i = 1; i < strapLine.length; i++) line(strapLine[i - 1], strapLine[i], this.size.strap / 2)
     return right < left ? null : [left, right]
+  }
+
+  /** part: how much of the best sharpness, see Pace */
+  sharpen(part: number) {
+    this.stage.sharpen(part)
   }
 
   draw() {

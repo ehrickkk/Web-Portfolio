@@ -16,6 +16,8 @@ const CATCH = 0.2
 const TURN_PULL = 31
 const TURN_DRAG = 8
 const FLIP_SPEED = 4.5
+/** seconds to glide to its place, with reduced motion */
+const GLIDE = 0.45
 
 const vec = (x = 0, y = 0, z = 0) => new Vector3(x, y, z)
 
@@ -64,6 +66,8 @@ export class Rig implements Hanging {
   speed = 0
   private yaw = 0
   private hand: Hand | null = null
+  /** the way to its place with reduced motion: where everything was, how far the face was turned, and the time so far */
+  private way: { from: Vector3[]; turned: number; time: number } | null = null
   private readonly wind = vec()
   private leftover = 0
   private age = 0
@@ -99,7 +103,15 @@ export class Rig implements Hanging {
     this.down.set(0, -1, 0)
     this.right.set(this.side ? -1 : 1, 0, 0)
     this.yaw = this.speed = this.leftover = this.age = 0
+    this.way = null
     this.still = true
+  }
+
+  /** Goes to its place on the shortest way, without swinging. */
+  glide() {
+    this.hand = null
+    this.way = { from: this.x.map((q) => q.clone()), turned: this.turned(), time: 0 }
+    this.still = false
   }
 
   /** Lifts everything out of the window until the card falls. */
@@ -149,6 +161,7 @@ export class Rig implements Hanging {
    * holds the centre and keeps its distance, so nothing jumps.
    */
   grab(u: number, v: number) {
+    this.way = null
     const c = Math.min(v, this.arm * 0.77)
     this.hand = {
       u,
@@ -204,6 +217,10 @@ export class Rig implements Hanging {
 
   step(seconds: number) {
     if (this.still) return
+    if (this.way) {
+      this.goOn(this.way, seconds)
+      return
+    }
     this.leftover += seconds
     const steps = Math.floor(this.leftover / STEP + 1e-6)
     this.leftover -= steps * STEP
@@ -243,6 +260,25 @@ export class Rig implements Hanging {
     ) / h
     this.wind.multiplyScalar(Math.exp(-6 * seconds))
     if (this.hangs()) this.rest()
+  }
+
+  private goOn(way: { from: Vector3[]; turned: number; time: number }, seconds: number) {
+    way.time += seconds
+    const t = way.time / GLIDE
+    this.rest()
+    if (t >= 1) return
+    this.way = way
+    this.still = false
+    const left = (1 - t) ** 3
+    this.x.forEach((q, i) => {
+      q.lerp(way.from[i], left)
+      this.before[i].copy(q)
+    })
+    const { down, right } = this
+    down.copy(this.centre).sub(this.clip).normalize()
+    const angle = way.turned * left
+    right.set(Math.cos(angle), 0, Math.sin(angle)).multiplyScalar(this.side ? -1 : 1)
+    right.addScaledVector(down, -right.dot(down)).normalize()
   }
 
   /** Gravity, air and wind for one bead. */

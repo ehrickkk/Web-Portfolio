@@ -2,7 +2,6 @@
 .layers {
   position: absolute;
   inset: 0;
-  overflow: hidden;
   pointer-events: none;
 }
 .layers > *,
@@ -28,8 +27,10 @@
 .word {
   transform-origin: 0 0;
 }
-/* behind the suit: the photo of the first moment of About, on its cream page */
+/* Behind the suit: the photo of the first moment of About, on its cream page. It reaches below the bars of a phone. */
 .page {
+  height: var(--tall);
+  min-height: 100%;
   overflow: hidden;
   background: #f5f3eb;
   visibility: hidden;
@@ -45,6 +46,14 @@
   mask-image: linear-gradient(90deg, #0000, #000 3%, #000 97%, #0000), linear-gradient(#0000, #000 3%);
   -webkit-mask-composite: source-in;
   mask-composite: intersect;
+}
+/* what the suit does not cover, when the bars of a phone are gone */
+.below {
+  top: 100%;
+  left: 0;
+  right: 0;
+  height: var(--tall);
+  background: #0c0c0d;
 }
 /* the name in flat letters, light on the suit and dark on the cream page */
 .word svg {

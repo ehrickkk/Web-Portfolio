@@ -1,5 +1,6 @@
 /**
- * The steel pins. Every number is part of the approved look (A55) and comes unchanged from the preview.
+ * The steel pins. Every number is part of the approved look (A55) and comes unchanged from the preview. One exception:
+ * a pin that comes up begins as a point (sz), not at once with a third of its size. At rest nothing is different.
  */
 
 /** cells around the letters, for the shadow */
@@ -14,7 +15,7 @@ float h1(float a){return fract(sin(a*12.9898)*43758.5453);}
 void main(){float H=cell.z,q=h1(cell.x+cell.y*171.+1.);
  H*=1.-smoothstep(0.,1.,gone*2.-.22*q-.78*clamp(abs(O.x+(cell.x+.5)*g-split)/(R.x*.5),0.,1.)); /* they sink one after the other, from the middle to the sides */
  if(H<.012){gl_Position=vec4(3.,3.,3.,1.);return;}
- vec2 b=O+(cell.xy+.5)*g;vec3 w=b.x<split?A:B;float sz=mix(.3,1.,smoothstep(.0,.3,H)),z=(p.w*H*up+p.z*g*sz)*w.z;
+ vec2 b=O+(cell.xy+.5)*g;vec3 w=b.x<split?A:B;float sz=smoothstep(.0,.3,H),z=(p.w*H*up+p.z*g*sz)*w.z;
  vec2 s=w.xy+b*w.z+p.xy*g*sz*w.z;float k=D/(D-z);vec2 t=eye+(s-eye)*k;
  vn=n;vk=p.w;vh=H;vr=q;vp=w.xy+b*w.z;part=p.w>.99&&p.z>-.2?1:0;gl_Position=vec4(t.x/R.x*2.-1.,1.-t.y/R.y*2.,-z/900.,1.);}`
 

@@ -15,8 +15,11 @@ const PHOTO = {
   left: 42,
 } as const
 
-/** Where he stands in About. The same numbers as in the About section. */
-function placeInAbout({ width: W, height: H }: Plan) {
+/**
+ * Where he stands in About. The same numbers as in the About section. H is the height of the window without the bars of
+ * a phone: they are gone when the visitor arrives there, and he must reach the lower edge.
+ */
+function placeInAbout({ width: W }: Plan, H: number) {
   const narrow = W <= 820
   const short = H < 560 && W > 560
   const phone = narrow && !short
@@ -38,6 +41,8 @@ export interface Layers {
   first: HTMLImageElement
   last: HTMLImageElement
   suit: HTMLElement
+  /** the strip behind the bars of a phone, dark like the suit */
+  below: HTMLElement
   words: [FlatWord, FlatWord]
   /** a copy of the words on top, that fades from cream to dark */
   copies: [FlatWord, FlatWord]
@@ -52,12 +57,16 @@ export interface Layers {
 export class Camera {
   private seen = false
   place = 0
+  private tallest = 0
   private readonly layers: Layers
   private readonly calm: boolean
+  private readonly tall: () => number
 
-  constructor(layers: Layers, calm: boolean) {
+  /** tall: the height of the window without the bars of a phone */
+  constructor(layers: Layers, calm: boolean, tall: () => number) {
     this.layers = layers
     this.calm = calm
+    this.tall = tall
   }
 
   /** About has been seen: coming back, his arms are crossed. The photo for it is loaded only now. Used from step 3 on. */
@@ -75,7 +84,9 @@ export class Camera {
     this.place = place
     const { layers, calm } = this
     const away = place > 0.001
-    const about = placeInAbout(plan)
+    // In some apps this height changes with the bars. On the way it only grows, so he never jumps.
+    this.tallest = Math.max(away ? this.tallest : 0, this.tall(), plan.height)
+    const about = placeInAbout(plan, this.tallest)
     const s = about.size
 
     // The ID card is the fixed point: from its place in the hero to its place on his chest.
@@ -97,7 +108,9 @@ export class Camera {
     const fade = calm ? ramp(0.35, 0.65, place) : 0
     const size = zoom / start
     layers.card.style.transform = calm ? '' : `translate(${x - cx * size}px,${y - cy * size}px) scale(${size})`
-    show(layers.suit, calm ? 1 - fade : 1 - ramp(0.01, 0.09, place))
+    const suit = calm ? 1 - fade : 1 - ramp(0.01, 0.09, place)
+    show(layers.suit, suit)
+    show(layers.below, suit)
     show(layers.card, calm ? 1 - fade : 1 - ramp(0.3, 0.42, place))
 
     const names = this.names(place, plan, about, left)

@@ -8,6 +8,8 @@ export class Stage {
   readonly distance: number
   width = 0
   height = 0
+  private sharpness = 0
+  private best = 1
 
   constructor(canvas: HTMLCanvasElement, distance: number) {
     this.distance = distance
@@ -20,12 +22,22 @@ export class Stage {
   size(width: number, height: number, pixelRatio: number) {
     this.width = width
     this.height = height
-    this.renderer.setPixelRatio(Math.min(pixelRatio, width < 800 ? 2 : 1.75))
+    this.best = Math.min(pixelRatio, width < 800 ? 2 : 1.75)
+    this.sharpness = this.best
+    this.renderer.setPixelRatio(this.best)
     this.renderer.setSize(width, height, false)
     this.camera.aspect = width / height
     this.camera.fov = (Math.atan(height / 2 / this.distance) * 360) / Math.PI
     this.camera.position.set(0, 0, this.distance)
     this.camera.updateProjectionMatrix()
+  }
+
+  /** part: how much of the best sharpness. Never coarser than one pixel for each CSS pixel. */
+  sharpen(part: number) {
+    const k = Math.max(Math.min(1, this.best), this.best * part)
+    if (k === this.sharpness) return
+    this.sharpness = k
+    this.renderer.setPixelRatio(k)
   }
 
   /** From pixels of the window to the world. */

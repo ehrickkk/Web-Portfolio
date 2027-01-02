@@ -22,8 +22,8 @@ const pair = (parent: HTMLElement, className: string): [FlatWord, FlatWord] => [
 
 export interface HeroLayers extends Layers {
   root: HTMLElement
-  /** makes the whole scene visible, in one step */
-  show(): void
+  /** makes the whole scene visible: in one step, or softly */
+  show(softly?: boolean): void
 }
 
 /** The page of About behind the suit. The second photo is only loaded when About has been seen. */
@@ -51,9 +51,10 @@ const makeRoot = (host: HTMLElement) => {
 const finish = (root: HTMLElement, layers: Layers): HeroLayers => ({
   ...layers,
   root,
-  show() {
+  show(softly) {
     root.style.visibility = ''
     layers.page.style.visibility = 'visible'
+    if (softly) root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, easing: 'ease-out' })
   },
 })
 
@@ -63,11 +64,12 @@ export function layersWith3D(host: HTMLElement) {
   root.classList.add(css.pins)
   const page = makePage(root)
   const suit = canvas(root)
+  const below = box(root, css.below)
   const pins = canvas(root)
   const words = pair(root, css.word)
   const copies = pair(root, `${css.word} ${css.copy}`)
   const card = canvas(root)
-  return { layers: finish(root, { ...page, suit, pins, words, copies, card }), suit, pins, card }
+  return { layers: finish(root, { ...page, suit, below, pins, words, copies, card }), suit, pins, card }
 }
 
 /** The same picture without 3D: the suit, flat letters and a picture of the card. */
@@ -75,11 +77,12 @@ export function layersStanding(host: HTMLElement) {
   const root = makeRoot(host)
   const page = makePage(root)
   const suit = box(root, css.suit)
+  const below = box(root, css.below)
   const words = pair(root, css.word)
   const copies = pair(root, `${css.word} ${css.copy}`)
   const card = box(root, css.cardLayer)
   const flatCard = box(card, css.flatCard)
-  return { layers: finish(root, { ...page, suit, pins: null, words, copies, card }), flatCard }
+  return { layers: finish(root, { ...page, suit, below, pins: null, words, copies, card }), flatCard }
 }
 
 export const setUpright = (layers: HeroLayers, upright: boolean) => layers.root.classList.toggle(css.upright, upright)

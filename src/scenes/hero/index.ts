@@ -6,6 +6,7 @@ import { Camera } from './camera'
 import { Card, type Side } from './card'
 import type { HeroData } from './data'
 import { layersWith3D, setUpright } from './layers'
+import { Pace } from './pace'
 import { Pins } from './pins'
 import { planHero, type Plan } from './plan'
 import { Suit } from './suit'
@@ -37,6 +38,7 @@ class Hero implements Scene<HeroData> {
   /** seconds since the name began to rise */
   private age = 0
   private lastSpeed = 0
+  private readonly pace = new Pace()
   private quiet = 0
   private moved = false
   private alive = false
@@ -59,7 +61,7 @@ class Hero implements Scene<HeroData> {
     this.plan = plan
     this.room = data.room
     this.calm = calm
-    this.camera = new Camera(made.layers, calm)
+    this.camera = new Camera(made.layers, calm, data.tall)
     this.hideCard = hideCard
     this.fitPlan(plan)
     this.progress(place)
@@ -150,7 +152,8 @@ class Hero implements Scene<HeroData> {
     } else if (e.kind === 'leave') {
       this.pointerAt = null
     } else {
-      this.pointerAt = e.touch ? null : { x: e.x, y: e.y }
+      // A cancelled pointer ends at 0, 0. That is not where it was.
+      if (e.kind !== 'cancel') this.pointerAt = e.touch ? null : { x: e.x, y: e.y }
       if (e.kind === 'press') this.press = { x: e.x, y: e.y, point: card.pointOn(e.x, e.y), far: 0 }
       else if (e.kind === 'move') {
         // Only here: a finger that the browser takes for scrolling ends at 0, 0.
@@ -176,9 +179,9 @@ class Hero implements Scene<HeroData> {
     this.press = null
     if (!p) return
     if (this.card.rig.held) {
-      this.card.rig.release()
-      // With reduced motion it does not swing back, it hangs still at once.
-      if (this.calm) this.card.rest(this.card.facing)
+      // With reduced motion it does not swing back, it glides to its place.
+      if (this.calm) this.card.glide()
+      else this.card.rig.release()
     } else if (e.kind === 'release' && p.far < TAP) this.card.turn(e.x < this.card.outline().middle[0] ? -1 : 1)
   }
 
@@ -195,8 +198,8 @@ class Hero implements Scene<HeroData> {
     const { card, suit, pins, words, plan, calm } = this
     const { place } = this.camera
     const { rig, size } = card
-    const started = this.age > 1.4 // not while everything is still loading
-    if (started) pins.pace(took)
+    const part = this.pace.next(this.age > 1.4 ? took : 0, this.alive) // not while everything is still loading
+    for (const layer of [suit, pins, card]) layer.sharpen(part)
     this.age += seconds
     const cardBusy = card.step(seconds)
     const wordsBusy = words.step(seconds, card.span, this.age)
@@ -216,11 +219,7 @@ class Hero implements Scene<HeroData> {
       { ...lamp, card: size, nowX: size.cx + swing * 0.05, strapWidth: size.strap, clip: [clip[0], clip[1]] },
       calm,
     )
-    const suitMoves = suitBusy || wordsBusy || moving
-    if (place < (calm ? FADED : 0.1)) {
-      if (started) suit.pace(took, suitMoves)
-      suit.draw(wordsBusy || moving || this.moved)
-    }
+    if (place < (calm ? FADED : 0.1)) suit.draw(wordsBusy || moving || this.moved)
 
     let pinsBusy = false
     if (place < 0.999)
@@ -241,7 +240,7 @@ class Hero implements Scene<HeroData> {
     this.cameraMoved = false
     card.draw()
     this.alive = wordsBusy || suitBusy || pinsBusy || moving
-    return this.alive || cardBusy
+    return this.alive || cardBusy || this.pace.waits
   }
 
   private ripple(seconds: number, centre: [number, number, number]) {
@@ -305,7 +304,7 @@ export const makeHero: MakeScene<HeroData> = async (host, { data, calm, place, o
     }
     const hero = new Hero(made, { suit, pins, card, words }, plan, data, calm, place, hideCard)
     hero.play()
-    made.layers.show()
+    made.layers.show(calm)
     return hero
   } catch (e) {
     for (const part of open) part.dispose()
